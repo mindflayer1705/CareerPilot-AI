@@ -75,3 +75,8 @@ npm --prefix frontend run build
 ```
 
 For frontend development, run FastAPI on port 8765 and use `npm --prefix frontend run dev`. The Vite server forwards API requests to FastAPI. The production frontend is served directly by FastAPI after a build.
+
+
+## Publish the project page
+
+In the GitHub repository, open **Settings → Pages**. Choose **Deploy from a branch**, select **main** and **/docs**, then save. The public page contains setup instructions and a source download link. The executable application runs on localhost on each installed computer.
