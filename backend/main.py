@@ -213,12 +213,17 @@ def state():
     with db() as conn:
         master = profile(conn)
         job_list = rows(conn, JOB_QUERY + " ORDER BY j.created_at DESC,j.id DESC")
+        last_discovery = conn.execute(
+            "SELECT * FROM events WHERE step='Discover Opportunities' AND run_id != '' ORDER BY id DESC LIMIT 1"
+        ).fetchone()
         for job in job_list:
             job["resume_matches"] = json.loads(job["resume_matches"])
         return {
             "settings": settings(conn), "profile": master, "statuses": STATUSES, "steps": STEPS,
             "profile_id": store.PROFILE_SCOPE.get(), "people": store.people(), "resume_signals": discovery.signals(master),
             "adzuna": discovery.adzuna_enabled(),
+            "last_discovery": dict(last_discovery) if last_discovery else None,
+            "discovery_running": workflow.discovery_locks[store.PROFILE_SCOPE.get()].locked(),
             "gmail": gmail.token_path().is_file(), "source_available": bool(source_archive()),
             "jobs": job_list,
             "companies": rows(conn, "SELECT * FROM companies ORDER BY name"),
@@ -237,7 +242,8 @@ async def events(request: Request):
         while not await request.is_disconnected():
             current = store.active_profile()
             with store.profile_scope(current), db() as conn:
-                signature = [current, [(person["id"], person["label"]) for person in store.people()]]
+                signature = [current, workflow.discovery_locks[current].locked(),
+                             [(person["id"], person["label"]) for person in store.people()]]
                 signature.extend(conn.execute(f"SELECT MAX(id),COUNT(*) FROM {table}").fetchone()[:]
                                  for table in ("events", "jobs", "emails", "companies", "resumes"))
             if signature != previous:

@@ -1067,10 +1067,8 @@ function JobForm({ run, close, busy }) {
 function Finder({ data, run, busy, modal, setModal, action, nav }) {
   const [search, setSearch] = useState("");
   const [eligible, setEligible] = useState(false);
-  const lastDiscovery = data.events.find(
-    (event) => event.step === "Discover Opportunities",
-  );
-  const looking = lastDiscovery?.state === "processing";
+  const lastDiscovery = data.last_discovery;
+  const looking = data.discovery_running;
   const jobs = [...data.jobs]
     .filter(
       (job) =>
@@ -1112,7 +1110,7 @@ function Finder({ data, run, busy, modal, setModal, action, nav }) {
             </Button>
           </div>
         )}
-        {lastDiscovery && (
+        {lastDiscovery && (looking || lastDiscovery.state !== "processing") && (
           <div className="inline-notice" role="status">
             {lastDiscovery.detail}
           </div>

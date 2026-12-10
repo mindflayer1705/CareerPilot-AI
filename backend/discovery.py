@@ -87,7 +87,9 @@ class Matcher:
         explicit_roles = self.config["roles"]
         preference_fit = agents.role_match(job_title, explicit_roles)
         inferred_fit = agents.role_match(job_title, self.resume["roles"])
-        relevant = (max(preference_fit, inferred_fit) >= .65 or bool(title_matches) or len(matches) >= 2)
+        # Common skills appearing somewhere in a long description do not make the role relevant.
+        role_fit = max(preference_fit, inferred_fit)
+        relevant = role_fit >= .65 or bool(title_matches)
         effective = self.config | {"roles": self.roles}
         base, eligibility = agents.assess(job, effective, location=location_match(job, self.config))
         if self.resume["roles"] or self.resume["skills"]:
