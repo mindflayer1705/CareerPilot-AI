@@ -4,9 +4,11 @@ CareerPilot is a local React, FastAPI and SQLite workspace for discovering jobs,
 
 ## Run on Windows
 
-1. Install Python 3.11+ and Node.js 22+.
+1. Install [Python 3.11+](https://www.python.org/downloads/windows/) and [Node.js 22+ with npm](https://nodejs.org/en/download). Enable **Add python.exe to PATH** if the Python installer offers it.
 2. Extract the source ZIP and run `start.bat`. The first run installs the dependencies and builds the dashboard.
-3. Open http://127.0.0.1:8765 if your browser does not open automatically.
+3. Keep the launcher window open. Once it reports that Uvicorn is running, open http://127.0.0.1:8765 if the browser does not open automatically.
+
+If Windows reports that `py` is not recognized, download the latest launcher. It can use either `py.exe` or `python.exe`. In a new Command Prompt, run `python --version` and `node --version` to check that the required runtimes are installed.
 
 On macOS or Linux, run `./start.sh` from the project folder, then open http://127.0.0.1:8765. You can also launch the app manually:
 
