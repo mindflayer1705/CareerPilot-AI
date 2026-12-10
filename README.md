@@ -1,0 +1,77 @@
+# CareerPilot AI
+
+CareerPilot is a local React, FastAPI and SQLite workspace for discovering jobs, preparing applications and tracking recruiter replies. The workspace starts empty in semi-autonomous mode with the agent paused. Set any location, experience, or role preferences for each candidate in Settings.
+
+## Run on Windows
+
+1. Install Python 3.11+ and Node.js 22+.
+2. Extract the source ZIP and run `start.bat`. The first run installs the dependencies and builds the dashboard.
+3. Open http://127.0.0.1:8765 if your browser does not open automatically.
+
+On macOS or Linux, run `./start.sh` from the project folder, then open http://127.0.0.1:8765. You can also launch the app manually:
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+npm --prefix frontend ci
+npm --prefix frontend run build
+.venv/bin/python -m uvicorn backend.main:app --host 127.0.0.1 --port 8765
+```
+
+Use a single backend process. Its scheduler runs while your computer and the app are on. The SQLite database is created automatically in `data/`, which also holds the Gmail token by default. Keep the server on loopback for personal use. There is no application-level multi-user login.
+
+## First application
+
+1. Open **Resume Studio**, upload a PDF, DOCX or TXT, then verify the extracted text. Scanned PDFs are recognized locally. Review the recognized text for errors, or use **Paste resume text** to enter it manually. Password-protected PDFs must be unlocked before upload.
+2. Open **Opportunity Finder → Find jobs from resume**. CareerPilot extracts recognized roles and skills from the verified resume and searches the included public Greenhouse and Lever boards. It filters and ranks listings using those signals and the candidate’s preferences. Matched resume keywords appear beside each result. Add target roles for occupations the built-in role list does not recognize.
+3. In **Settings**, add employer board slugs relevant to the candidate. For a board URL ending in `mycompany`, enter `mycompany`. To broaden search beyond company boards, configure `ADZUNA_APP_ID`, `ADZUNA_APP_KEY` and `ADZUNA_COUNTRY` in `.env`. Adzuna receives role and location search terms. The resume itself is processed by CareerPilot.
+4. Open the job and check the matching result. Jobs without an explicit employment type may need review. Every imported company starts with a portal-only policy.
+5. For legitimate email applications, open **Company Directory** and add the recruiting address and its public or authorized source URL. Verify the address yourself and choose **Email allowed** only when the company permits email applications. CareerPilot records your verification. It does not infer addresses, confirm mailbox ownership or submit ATS forms.
+6. Use **Prepare application** to save a resume version and, if eligible, generate an email. Resume preparation reorders relevant bullets within their original section and preserves the original facts. Portal-only jobs retain their original application link.
+7. In **Email Centre**, review the draft, optionally edit the subject and message, then approve it. You can choose a send time or leave it blank to queue for the next permitted window. The agent must be running and Gmail connected for delivery.
+8. Use **Application Tracker** to move cards, record manual applications, schedule interviews and export XLSX. **Interview Centre** lists invitations and saved dates. Check original replies in **Email Centre** if the classification needs correction.
+
+## Multiple candidates and computers
+
+Use **Switch candidate** at the bottom of the sidebar to create, rename or change profiles. A new profile starts with its own blank resume and preferences. Resumes, jobs, outreach, contacts and Gmail authorization are stored separately for each profile. Switching pauses the profile you leave, and scheduled work runs only for the active profile.
+
+Each computer has its own local workspace. To move an existing workspace, stop CareerPilot on both systems and copy the project’s `data/` directory (or your configured `CAREERPILOT_DATA` directory) to the new installation. A copied Gmail token grants access to its account. Copy it only between devices authorized to use that account, or reconnect Gmail on the new device. The public GitHub Pages site hosts setup instructions and links to the source.
+
+## Connect Gmail
+
+Enable the Gmail API in your Google Cloud project and create an OAuth client of type **Desktop app**. If the consent screen is in Testing, add the Gmail address as a test user. Save the Google-provided client as `gmail-client.json` next to this README. Run one of these from the project root, then complete authorization in your browser:
+
+```powershell
+.venv\Scripts\python.exe -m backend.gmail
+```
+
+```sh
+.venv/bin/python -m backend.gmail
+```
+
+The command uses the active candidate unless you pass `--profile PROFILE_ID` from Settings. Use the Gmail account that belongs to that person. If you enter an email address in the profile settings, CareerPilot checks that it matches the authorized Gmail account before sending.
+
+The Gmail integration uses send and read-only scopes to deliver the message with the attached resume and to read tracked threads. You can revoke access in your Google account. Delete the local token to disconnect the app. Keep client configuration and token files private.
+
+## Agent behavior
+
+- **Manual** discovers opportunities and lets you track submissions yourself.
+- **Semi-autonomous** prepares applications and creates drafts. Sending requires approval.
+- **Autonomous** queues eligible email applications for verified, email-permitted companies. The sending window, daily and weekly limits, and company cooldown are checked at delivery time.
+- **Pause** suspends scheduled work. **Emergency stop** returns queued emails to drafts and prevents new sends. A Gmail request already in progress may still finish.
+- Delivery with an uncertain Gmail outcome is reconciled against Sent by message ID before CareerPilot marks it sent. The agent does not repeat an ambiguous delivery.
+- Reply classification uses rules and can be corrected on the application card. The agent does not send follow-ups, respond to interview invitations or accept offers.
+- Live Agent records stage, timestamp and details. Analytics and charts are based on the applications and replies recorded in your workspace.
+
+## Optional Gemini
+
+Copy `.env.example` to `.env` and specify `GEMINI_API_KEY` to use Gemini for selecting a relevant, verbatim resume bullet for email personalization. This sends the job description and up to eight matching resume bullet candidates to Google. Leaving the API key blank keeps personalization local. If Gemini is unavailable, CareerPilot uses local keyword matching. Resume claim validation never depends on the model.
+
+## Development and tests
+
+```sh
+.venv/bin/python -m unittest discover -s tests -v
+npm --prefix frontend run build
+```
+
+For frontend development, run FastAPI on port 8765 and use `npm --prefix frontend run dev`. The Vite server forwards API requests to FastAPI. The production frontend is served directly by FastAPI after a build.
