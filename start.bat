@@ -9,20 +9,16 @@ node -e "process.exit(Number(process.versions.node.split('.')[0]) >= 22 ? 0 : 1)
 set "VENV_PY=.venv\Scripts\python.exe"
 if exist "%VENV_PY%" goto :check_venv
 
-where py.exe >nul 2>&1 && py.exe -3 -c "import sys; sys.exit(sys.version_info < (3, 11))" >nul 2>&1
-if not errorlevel 1 goto :create_with_launcher
-
+rem Probe an existing interpreter without triggering Python Install Manager.
+set "PYTHON_MANAGER_AUTOMATIC_INSTALL=false"
 set "PYTHON_EXE="
 where python.exe >nul 2>&1 && call :try_python python.exe
 if not defined PYTHON_EXE for /d %%D in ("%LocalAppData%\Programs\Python\Python*") do call :try_python "%%~fD\python.exe"
 if not defined PYTHON_EXE for /d %%D in ("%ProgramFiles%\Python*") do call :try_python "%%~fD\python.exe"
+if not defined PYTHON_EXE call :try_launcher
 if not defined PYTHON_EXE goto :missing_python
 
 "%PYTHON_EXE%" -m venv .venv || goto :error
-goto :check_venv
-
-:create_with_launcher
-py.exe -3 -m venv .venv || goto :error
 
 :check_venv
 "%VENV_PY%" -c "import sys; sys.exit(sys.version_info < (3, 11))" >nul 2>&1 || goto :broken_venv
@@ -43,12 +39,24 @@ exit /b 0
 
 :try_python
 if defined PYTHON_EXE exit /b 0
-"%~1" -c "import sys; sys.exit(sys.version_info < (3, 11))" >nul 2>&1 || exit /b 1
-set "PYTHON_EXE=%~1"
+rem Accept only the path printed by a compatible Python interpreter.
+for /f "delims=" %%P in ('call "%~1" -c "import sys; print(sys.executable) if sys.version_info >= (3, 11) else None" 2^>nul') do (
+  if exist "%%P" set "PYTHON_EXE=%%P"
+)
+exit /b 0
+
+:try_launcher
+where py.exe >nul 2>&1 || exit /b 0
+for /f "delims=" %%P in ('py.exe -3 -c "import sys; print(sys.executable) if sys.version_info >= (3, 11) else None" 2^>nul') do (
+  if exist "%%P" set "PYTHON_EXE=%%P"
+)
 exit /b 0
 
 :missing_python
-echo CareerPilot needs Python 3.11 or newer.
+echo CareerPilot could not find an installed Python 3.11 or newer runtime.
+echo If you have Python Install Manager, open a new Command Prompt and run: py install 3.12
+echo Confirm the installation with: py -3.12 --version
+echo Otherwise, use the Windows installer below.
 echo Download Python from https://www.python.org/downloads/windows/
 echo Select "Add python.exe to PATH" in the installer if offered.
 echo Then close this window and run start.bat again.

@@ -10,6 +10,14 @@ CareerPilot is a local React, FastAPI and SQLite workspace for discovering jobs,
 
 If Windows reports that `py` is not recognized, download the latest launcher. It can use either `py.exe` or `python.exe`. In a new Command Prompt, run `python --version` and `node --version` to check that the required runtimes are installed.
 
+If `py` reports **No runtime installed**, Python Install Manager is present and needs a runtime. Run these commands in a new Command Prompt before starting CareerPilot again:
+
+```bat
+py install 3.12
+py -3.12 --version
+```
+
+
 On macOS or Linux, run `./start.sh` from the project folder, then open http://127.0.0.1:8765. You can also launch the app manually:
 
 ```sh
