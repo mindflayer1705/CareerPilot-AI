@@ -1233,3 +1233,150 @@ pre {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+.finder-flow {
+  margin-top: 14px;
+}
+
+.discovery-flow {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 20px;
+  padding: 0 17px 17px;
+}
+
+.discovery-node {
+  position: relative;
+  display: flex;
+  align-items: center;
+  text-align: left;
+  background: #181b2a;
+  border: 1px solid #32364d;
+  border-radius: 12px;
+  padding: 9px;
+  gap: 8px;
+  min-width: 0;
+}
+
+.discovery-node:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  inset: 50% auto auto calc(100% + 1px);
+  width: 20px;
+  height: 2px;
+  background: #4b456c;
+  pointer-events: none;
+}
+
+.discovery-node-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  border-radius: 10px;
+  background: #282341;
+  color: #c3b4ff;
+}
+
+.discovery-node-copy {
+  min-width: 0;
+}
+.discovery-node-copy strong {
+  display: block;
+  font-size: 0.82rem;
+}
+.discovery-node-copy small {
+  display: block;
+  font-size: 0.72rem;
+  color: #aeb5cf;
+}
+.discovery-node[aria-pressed="true"] {
+  border-color: #b098ff;
+}
+.discovery-node.complete .discovery-node-icon {
+  background: #153b36;
+  color: #72e6cd;
+}
+.discovery-node.review .discovery-node-icon,
+.discovery-node.failed .discovery-node-icon {
+  background: #3d2b31;
+  color: #ffd1a1;
+}
+.discovery-node.is-live {
+  border-color: #b69dff;
+  background: #2a2140;
+  animation: discovery-pulse 1.6s ease-in-out infinite;
+}
+.discovery-node.is-live::after {
+  background: linear-gradient(90deg, #5d4e85, #e0ccff, #5d4e85);
+  background-size: 200% 100%;
+  animation: discovery-connection 0.85s linear infinite;
+}
+
+.discovery-stage-detail {
+  margin: 0 17px 16px;
+  color: #bfc6dd;
+  font-size: 0.83rem;
+}
+.opportunity-filters {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.filter-preferences {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 17px 15px;
+  color: #adb6ce;
+  font-size: 0.82rem;
+}
+.opportunity-fit {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 13px 0;
+}
+.opportunity-fit > div {
+  border: 1px solid #34374c;
+  border-radius: 9px;
+  padding: 10px;
+}
+.opportunity-fit p {
+  margin: 4px 0;
+}
+.opportunity-fit small {
+  color: #aeb6cf;
+}
+.experience-cell {
+  min-width: 170px;
+  white-space: normal;
+}
+
+@keyframes discovery-pulse {
+  50% {
+    box-shadow: 0 0 16px #9167ff77;
+  }
+}
+@keyframes discovery-connection {
+  to {
+    background-position: -200% 0;
+  }
+}
+@media (max-width: 760px) {
+  .discovery-flow {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .discovery-node:nth-child(2)::after {
+    display: none;
+  }
+  .opportunity-filters {
+    grid-template-columns: 1fr;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .discovery-node.is-live,
+  .discovery-node.is-live::after {
+    animation: none;
+  }
+}

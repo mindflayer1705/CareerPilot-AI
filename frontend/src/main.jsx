@@ -19,6 +19,7 @@ import {
   FileText,
   LayoutGrid,
   Mail,
+  MapPin,
   Menu,
   Orbit,
   Pause,
@@ -98,6 +99,7 @@ const emptyJob = {
   url: "",
   location: "",
   kind: "internship",
+  work_mode: "unknown",
   description: "",
 };
 const emptyCompany = {
@@ -666,6 +668,7 @@ function getMetrics(data) {
       "Awaiting response",
       jobs.filter((job) => sentStatuses.has(job.status)).length,
       Mail,
+      MapPin,
       "cyan",
     ],
     [
@@ -974,7 +977,107 @@ function Overview({ data, range, setRange, action, nav, busy }) {
   );
 }
 
-function JobTable({ jobs, select }) {
+const workArrangements = [
+  ["unknown", "Unspecified"],
+  ["remote", "Remote"],
+  ["hybrid", "Hybrid"],
+  ["onsite", "On-site"],
+];
+const discoveryStages = [
+  ["Match Master Resume", "Read resume", FileText],
+  ["Discover Opportunities", "Search job boards", Search],
+  ["Check Job Eligibility", "Check job fit", ShieldCheck],
+  ["Save Matching Opportunities", "Save matches", Target],
+];
+const stageLabels = {
+  processing: "In progress",
+  analyzing: "Checking",
+  complete: "Complete",
+  review: "Review",
+  failed: "Failed",
+  waiting: "Waiting",
+};
+
+function DiscoveryFlow({ data, nav }) {
+  const [selected, setSelected] = useState("");
+  const events = Object.fromEntries(
+    data.discovery_flow.map((event) => [event.step, event]),
+  );
+  const detail = events[selected];
+  return (
+    <Panel
+      title="Live discovery flow"
+      subtitle="Follow your current or latest search"
+      action={
+        nav && (
+          <Button type="button" icon={Radio} onClick={() => nav("Live Agent")}>
+            Live Agent
+          </Button>
+        )
+      }
+    >
+      <div className="discovery-flow" aria-label="Live job discovery stages">
+        {discoveryStages.map(([step, label, Icon]) => {
+          const event = events[step];
+          let state = event?.state || "waiting";
+          const active =
+            data.discovery_running &&
+            ["processing", "analyzing"].includes(state);
+          if (
+            !data.discovery_running &&
+            ["processing", "analyzing"].includes(state)
+          )
+            state = "review";
+          return (
+            <button
+              key={step}
+              type="button"
+              className={"discovery-node " + state + (active ? " is-live" : "")}
+              aria-pressed={selected === step}
+              onClick={() => setSelected(step)}
+            >
+              <span className="discovery-node-icon">
+                <Icon size={19} />
+              </span>
+              <span className="discovery-node-copy">
+                <strong>{label}</strong>
+                <small>{stageLabels[state]}</small>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      {selected && (
+        <p className="discovery-stage-detail" role="status">
+          {detail?.detail || "Waiting for this stage to run."}
+        </p>
+      )}
+    </Panel>
+  );
+}
+
+function OpportunityFit({ job }) {
+  return (
+    <div className="opportunity-fit">
+      <div>
+        <strong>Experience</strong>
+        <p>{job.experience_fit.summary}</p>
+        {job.experience_fit.evidence && (
+          <small>Posting: “{job.experience_fit.evidence}”</small>
+        )}
+      </div>
+      <div>
+        <strong>Location</strong>
+        <p>
+          {job.location || "Unspecified"} · {job.location_fit.mode_label}
+        </p>
+        <small>{job.location_fit.summary}</small>
+      </div>
+    </div>
+  );
+}
+
+function JobTable({ jobs, select, showFit = false }) {
   return (
     <div className="table-wrap">
       <table>
@@ -982,6 +1085,7 @@ function JobTable({ jobs, select }) {
           <tr>
             <th>Role</th>
             <th>Location</th>
+            {showFit && <th>Experience</th>}
             <th>Match</th>
             <th>Status</th>
           </tr>
@@ -1002,11 +1106,24 @@ function JobTable({ jobs, select }) {
                   </small>
                 )}
               </td>
-              <td>{job.location || "—"}</td>
+              <td>
+                {job.location || "Unspecified"}
+                {showFit && <small>{job.location_fit.mode_label}</small>}
+              </td>
+              {showFit && (
+                <td className="experience-cell">
+                  <span>{job.experience_fit.summary}</span>
+                </td>
+              )}
               <td>
                 <Badge tone={job.eligibility === "Eligible" ? "mint" : "amber"}>
                   {job.score}%
                 </Badge>
+                {showFit && (
+                  <small>
+                    {job.eligibility === "Eligible" ? "Eligible" : "Review fit"}
+                  </small>
+                )}
               </td>
               <td>{job.status}</td>
             </tr>
@@ -1035,6 +1152,14 @@ function JobForm({ run, close, busy }) {
         </Field>
         <Field label="Location">
           <Input name="location" value={job} set={setJob} />
+        </Field>
+        <Field label="Work arrangement">
+          <Select
+            name="work_mode"
+            value={job}
+            set={setJob}
+            options={workArrangements}
+          />
         </Field>
         <Field label="Opportunity type">
           <Select
@@ -1067,18 +1192,37 @@ function JobForm({ run, close, busy }) {
 function Finder({ data, run, busy, modal, setModal, action, nav }) {
   const [search, setSearch] = useState("");
   const [eligible, setEligible] = useState(false);
+  const [location, setLocation] = useState("");
+  const [arrangement, setArrangement] = useState("");
+  const [experience, setExperience] = useState("");
+  const normalizeLocation = (value) =>
+    value
+      .toLowerCase()
+      .trim()
+      .replaceAll("bengaluru", "bangalore")
+      .replaceAll("gurugram", "gurgaon");
   const lastDiscovery = data.last_discovery;
   const looking = data.discovery_running;
   const jobs = [...data.jobs]
     .filter(
       (job) =>
         (!eligible || job.eligibility === "Eligible") &&
+        (!location.trim() ||
+          normalizeLocation(job.location).includes(
+            normalizeLocation(location),
+          )) &&
+        (!arrangement || job.location_fit.mode === arrangement) &&
+        (!experience || job.experience_fit.status === experience) &&
         [job.title, job.location, job.company, job.kind]
           .join(" ")
           .toLowerCase()
           .includes(search.toLowerCase()),
     )
-    .sort((a, b) => b.score - a.score);
+    .sort(
+      (a, b) =>
+        Number(b.eligibility === "Eligible") -
+          Number(a.eligibility === "Eligible") || b.score - a.score,
+    );
   return (
     <>
       <Panel
@@ -1116,6 +1260,9 @@ function Finder({ data, run, busy, modal, setModal, action, nav }) {
           </div>
         )}
       </Panel>
+      <div className="finder-flow">
+        <DiscoveryFlow data={data} nav={nav} />
+      </div>
       <div className="toolbar discovery-toolbar">
         <div className="search-input">
           <Search size={17} />
@@ -1156,6 +1303,53 @@ function Finder({ data, run, busy, modal, setModal, action, nav }) {
           </Button>
         </div>
       </div>
+      <Panel title="Location and experience">
+        <div className="opportunity-filters form">
+          <Field label="City or region">
+            <input
+              value={location}
+              onChange={(event) => setLocation(event.target.value)}
+              placeholder="e.g. Chennai"
+            />
+          </Field>
+          <Field label="Work arrangement">
+            <select
+              value={arrangement}
+              onChange={(event) => setArrangement(event.target.value)}
+            >
+              <option value="">Any arrangement</option>
+              {workArrangements.map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Experience fit">
+            <select
+              value={experience}
+              onChange={(event) => setExperience(event.target.value)}
+            >
+              <option value="">Any experience fit</option>
+              <option value="match">Meets stated minimum</option>
+              <option value="unspecified">Minimum unspecified</option>
+              <option value="review">Needs review</option>
+            </select>
+          </Field>
+        </div>
+        <div className="filter-preferences">
+          <span>
+            Preferred: {data.settings.locations.join(", ") || "Any location"}
+          </span>
+          <button
+            type="button"
+            className="text-button"
+            onClick={() => nav("Settings")}
+          >
+            Edit search preferences
+          </button>
+        </div>
+      </Panel>
       <Panel
         title="Opportunities"
         subtitle={jobs.length + " matching opportunities"}
@@ -1163,6 +1357,7 @@ function Finder({ data, run, busy, modal, setModal, action, nav }) {
         {jobs.length ? (
           <JobTable
             jobs={jobs}
+            showFit
             select={(job) => setModal({ type: "job", id: job.id })}
           />
         ) : (
@@ -1174,7 +1369,9 @@ function Finder({ data, run, busy, modal, setModal, action, nav }) {
               </Button>
             }
           >
-            Run resume-based discovery or add an opportunity manually.
+            {data.jobs.length
+              ? "Try a different location or experience filter."
+              : "Run resume-based discovery or add an opportunity manually."}
           </Empty>
         )}
       </Panel>
@@ -1229,6 +1426,7 @@ function JobDetails({ data, job, run, busy, close }) {
         </span>
         <span>Applied: {fmt(job.applied_at)}</span>
       </div>
+      <OpportunityFit job={job} />
       <p className="long-text">{job.description || "No description saved."}</p>
       <div className="toolbar">
         <a className="button" href={job.url} target="_blank" rel="noreferrer">
@@ -2016,6 +2214,7 @@ function Workflow({ data, action, busy, nav }) {
   ];
   return (
     <div className="stack">
+      <DiscoveryFlow data={data} />
       <div className="overview-grid">
         <Panel
           title="Workflow"
@@ -2263,6 +2462,8 @@ function Preferences({ data, run, busy }) {
     event.preventDefault();
     const body = { ...value };
     delete body.agent;
+    body.experience_months =
+      body.experience_months === "" ? -1 : Number(body.experience_months);
     for (const [key] of numberFields) body[key] = Number(body[key]);
     for (const key of ["roles", "locations", "types", "greenhouse", "lever"])
       body[key] = body[key]
@@ -2293,6 +2494,21 @@ function Preferences({ data, run, busy }) {
               />
             </Field>
           ))}
+          <Field label="Relevant experience (months)">
+            <Input
+              name="experience_months"
+              value={{
+                ...value,
+                experience_months:
+                  value.experience_months === -1 ? "" : value.experience_months,
+              }}
+              set={set}
+              type="number"
+              min={0}
+              max={720}
+              placeholder="Leave blank if unspecified"
+            />
+          </Field>
           <Field label="Graduation year">
             <Input
               name="graduation"

@@ -21,7 +21,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
-from . import agents, discovery, gmail, store, workflow
+from . import agents, discovery, gmail, job_fit, store, workflow
 from .resume_import import MAX_RESUME_TEXT, MAX_UPLOAD_BYTES, ResumeImportError, extract_resume
 from .store import DEFAULTS, JOB_QUERY, ROOT, STATUSES, STEPS, db, event, init, now, profile, put, rows, settings
 
@@ -122,6 +122,7 @@ class JobIn(BaseModel):
     url: str = Field(max_length=2000)
     location: str = Field(default="", max_length=300)
     kind: str = "unknown"
+    work_mode: str = "unknown"
     description: str = Field(default="", max_length=20000)
 
 
@@ -212,17 +213,23 @@ def rename_person(profile_id: str, value: PersonIn):
 def state():
     with db() as conn:
         master = profile(conn)
+        config = settings(conn)
         job_list = rows(conn, JOB_QUERY + " ORDER BY j.created_at DESC,j.id DESC")
         last_discovery = conn.execute(
             "SELECT * FROM events WHERE step='Discover Opportunities' AND run_id != '' ORDER BY id DESC LIMIT 1"
         ).fetchone()
         for job in job_list:
             job["resume_matches"] = json.loads(job["resume_matches"])
+            job["experience_fit"] = job_fit.experience(job, config)
+            job["location_fit"] = job_fit.location(job, config)
         return {
-            "settings": settings(conn), "profile": master, "statuses": STATUSES, "steps": STEPS,
+            "settings": config, "profile": master, "statuses": STATUSES, "steps": STEPS,
             "profile_id": store.PROFILE_SCOPE.get(), "people": store.people(), "resume_signals": discovery.signals(master),
             "adzuna": discovery.adzuna_enabled(),
             "last_discovery": dict(last_discovery) if last_discovery else None,
+            "discovery_flow": rows(conn, """SELECT * FROM events WHERE run_id=? AND step IN ('Match Master Resume',
+                                   'Discover Opportunities','Check Job Eligibility','Save Matching Opportunities') ORDER BY id""",
+                                   (last_discovery["run_id"],)) if last_discovery else [],
             "discovery_running": workflow.discovery_locks[store.PROFILE_SCOPE.get()].locked(),
             "gmail": gmail.token_path().is_file(), "source_available": bool(source_archive()),
             "jobs": job_list,
@@ -280,7 +287,8 @@ def update_settings(payload: dict, request: Request):
         previous = settings(conn)
         config = previous | payload
         bounds = {"daily_limit": (1, 100), "weekly_limit": (1, 500), "cooldown_days": (0, 365),
-                  "reply_minutes": (1, 1440), "discovery_minutes": (1, 10080), "graduation": (0, 2200)}
+                  "reply_minutes": (1, 1440), "discovery_minutes": (1, 10080), "graduation": (0, 2200),
+                  "experience_months": (-1, 720)}
         for name, (low, high) in bounds.items():
             if not low <= config[name] <= high or (name == "graduation" and 0 < config[name] < 1900):
                 fail(f"{name} must be between {low} and {high}.")
@@ -347,6 +355,8 @@ def create_job(value: JobIn):
         fail("Enter a title, company and valid HTTP(S) application URL.")
     if job["kind"] not in {"internship", "full-time", "part-time", "unknown"}:
         fail("Invalid opportunity type.")
+    if job["work_mode"] not in job_fit.WORK_MODES:
+        fail("Invalid work arrangement.")
     with db(True) as conn:
         config = settings(conn)
         job["source"] = "Manual"

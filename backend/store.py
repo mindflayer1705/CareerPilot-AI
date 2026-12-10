@@ -14,7 +14,7 @@ PROFILE_SCOPE = ContextVar("careerpilot_profile", default=DEFAULT_PROFILE_ID)
 DEFAULTS = {
     "name": "", "email": "", "graduation": 0, "degree": "",
     "roles": [], "locations": [], "types": ["internship", "full-time", "part-time"],
-    "experience": "", "daily_limit": 5, "weekly_limit": 25,
+    "experience": "", "experience_months": -1, "daily_limit": 5, "weekly_limit": 25,
     "cooldown_days": 45, "window_start": "09:30", "window_end": "16:30",
     "timezone": "Asia/Kolkata", "reply_minutes": 5, "discovery_minutes": 1440,
     "tailoring": True, "mode": "semi", "agent": "paused", "greenhouse": [], "lever": [],
@@ -150,6 +150,8 @@ def init():
         job_columns = {column["name"] for column in conn.execute("PRAGMA table_info(jobs)")}
         if "resume_matches" not in job_columns:
             conn.execute("ALTER TABLE jobs ADD COLUMN resume_matches TEXT NOT NULL DEFAULT '[]'")
+        if "work_mode" not in job_columns:
+            conn.execute("ALTER TABLE jobs ADD COLUMN work_mode TEXT NOT NULL DEFAULT 'unknown'")
 
 
 def settings(conn):

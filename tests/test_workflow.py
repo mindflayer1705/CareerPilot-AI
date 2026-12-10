@@ -178,6 +178,10 @@ class WorkflowTest(unittest.TestCase):
         self.assertEqual(own["profile_id"], "default")
         self.assertEqual([job["title"] for job in own["jobs"]], ["Python Developer"])
         self.assertEqual(own["jobs"][0]["resume_matches"], ["python", "sql"])
+        stages = {(event["step"], event["state"]) for event in own["discovery_flow"]}
+        self.assertIn(("Discover Opportunities", "processing"), stages)
+        self.assertIn(("Check Job Eligibility", "analyzing"), stages)
+        self.assertIn(("Save Matching Opportunities", "complete"), stages)
 
         brother_id = self.request("POST", "/people", {"label": "Sibling"})["id"]
         self.request("POST", "/agent/start")
@@ -202,6 +206,31 @@ class WorkflowTest(unittest.TestCase):
         self.assertEqual(own["settings"]["agent"], "paused")
         self.assertEqual(own["profile"]["filename"], "resume.txt")
         self.assertEqual([job["title"] for job in own["jobs"]], ["Python Developer"])
+
+    def test_experience_and_location_fit_in_opportunity_list(self):
+        self.request("POST", "/settings", {"experience_months": 0, "locations": ["Bangalore", "Remote"], "graduation": 2027})
+        listings = [
+            ("requirements", "Bengaluru", "hybrid",
+             "Requirements:\n0–2 years of experience.\nPreferred qualifications:\nAt least 3 years of Python experience preferred.\nGraduating in 2026–2028."),
+            ("required", "Chennai", "onsite", "A minimum of 18 months of hands-on experience with SQL is required."),
+            ("restricted", "Remote (US)", "remote", "No experience required."),
+        ]
+        for slug, location, mode, description in listings:
+            self.request("POST", "/jobs", self.job(slug) | {
+                "location": location, "work_mode": mode, "description": description,
+            })
+        jobs = {job["url"].rsplit("/", 1)[-1]: job for job in self.request("GET", "/state")["jobs"]}
+        compatible = jobs["requirements"]
+        self.assertEqual(compatible["experience_fit"]["minimum_months"], 0)
+        self.assertEqual(compatible["experience_fit"]["preferred_months"], 36)
+        self.assertEqual(compatible["location_fit"]["mode"], "hybrid")
+        self.assertEqual(compatible["eligibility"], "Eligible")
+        self.assertEqual(jobs["required"]["experience_fit"]["minimum_months"], 18)
+        self.assertIn("Experience requirements", jobs["required"]["eligibility"])
+        self.assertIn("Location needs review", jobs["restricted"]["eligibility"])
+        self.request("POST", "/settings", {"experience_months": 20, "locations": ["Chennai"]})
+        jobs = {job["url"].rsplit("/", 1)[-1]: job for job in self.request("GET", "/state")["jobs"]}
+        self.assertEqual(jobs["required"]["eligibility"], "Eligible")
 
     def test_reply_and_eligibility_rules(self):
         self.assertEqual(classify("Automatic reply", "Currently away"), "Awaiting response")

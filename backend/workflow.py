@@ -123,7 +123,7 @@ def scan(force=False):
         sources.extend((f"Adzuna · {role} · {location or 'Any location'}", discovery.adzuna, (role, location))
                        for role, location in discovery.adzuna_queries(matcher))
         event("Discover Opportunities", "processing", f"Searching {len(sources)} job sources and queries.", run)
-        found, failures, duplicate_urls = [], 0, set()
+        found, failures, postings = [], 0, {}
 
         def fetch(lookup, arguments):
             return list(lookup(*arguments))
@@ -133,18 +133,22 @@ def scan(force=False):
             for task in as_completed(pending):
                 try:
                     for job in task.result():
-                        if not valid_url(job["url"]) or job["url"] in duplicate_urls:
-                            continue
-                        duplicate_urls.add(job["url"])
-                        match = matcher.measure(job)
-                        if match[3] and discovery.location_match(job, config) and "Experience requirements" not in match[1]:
-                            found.append((job, match))
+                        if valid_url(job["url"]):
+                            postings.setdefault(job["url"], job)
                 except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
                     failures += 1
                     status = f"HTTP {exc.response.status_code}" if isinstance(exc, httpx.HTTPStatusError) else type(exc).__name__
                     event("Discover Opportunities", "failed", f"{pending[task]}: {status}.", run)
 
+        event("Discover Opportunities", "review" if failures else "complete",
+              f"Fetched {len(postings)} unique listings. {failures} source errors.", run)
+        event("Check Job Eligibility", "analyzing", f"Checking experience, graduation and location on {len(postings)} listings.", run)
+        for job in postings.values():
+            match = matcher.measure(job)
+            if match[3]:
+                found.append((job, match))
         found.sort(key=lambda item: (-item[1][0], item[0]["title"], item[0]["url"]))
+        event("Save Matching Opportunities", "processing", "Saving matched roles and review notes.", run)
         with db(True) as conn:
             ids, eligible = [], []
             for job, match in found:
@@ -161,7 +165,8 @@ def scan(force=False):
                     "SELECT eligibility FROM jobs WHERE id=?", (job_id,)).fetchone()[0] == "Eligible"]
         event("Discover Opportunities", "review" if failures or not sources else "complete",
               f"{len(ids)} new matches from {len(sources)} sources and queries. {failures} source errors.", run)
-        event("Check Job Eligibility", "complete", f"{len(eligible)} new opportunities match all configured preferences.", run)
+        event("Check Job Eligibility", "complete", f"{len(eligible)} of {len(ids)} new roles match all configured preferences. Others remain available for review.", run)
+        event("Save Matching Opportunities", "complete", f"{len(ids)} new roles saved.", run)
         event("Check Duplicate Applications", "complete", "Existing application URLs skipped.", run)
         if config["mode"] != "manual":
             for job_id in eligible:

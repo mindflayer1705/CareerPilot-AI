@@ -8,6 +8,7 @@ from html.parser import HTMLParser
 
 import httpx
 
+from . import job_fit
 from .store import now
 
 STOP = set("the and for with are you will our your from have this that job role work about internship intern developer engineer software".split())
@@ -33,7 +34,7 @@ class PlainHTML(HTMLParser):
 def clean_html(value):
     parser = PlainHTML()
     parser.feed(html.unescape(value or ""))
-    return " ".join("".join(parser.parts).split())
+    return "\n".join(line for raw in "".join(parser.parts).splitlines() if (line := " ".join(raw.split())))
 
 
 def role_match(title, roles):
@@ -54,17 +55,9 @@ def assess(job, config, location=None):
     description = job["description"]
     roles = role_match(title, config["roles"]) if config["roles"] else 1
     if location is None:
-        places = job["location"].lower().replace("bengaluru", "bangalore")
-        location = not config["locations"] or any(loc.lower().replace("bengaluru", "bangalore") in places
-                                                  for loc in config["locations"])
-    years = [int(value) for value in re.findall(
-        r"(?im)(?:^|[.!?;]\s+|\n)\s*(?:[-•]\s*)?(?:(?:minimum(?: of)?|at least|required|must have)\s+)?(\d{1,2})\s*(?:\+|–\s*\d+|-\s*\d+)?\s+years?\s+(?:of\s+)?(?:professional\s+|relevant\s+|hands-on\s+)?experience",
-        description)]
-    senior = bool(re.search(r"\b(senior|staff|principal|manager|director|lead|sr)\b", title))
-    entry = bool(re.search(r"fresher|entry|graduate|junior", config["experience"], re.I))
-    experience_ok = not entry or not (senior or any(year >= 2 for year in years))
-    graduation_requirements = re.findall(r"\b(?:class of|graduat(?:ing|ion(?: year)?)\s+(?:in\s+)?)(20\d{2})", description, re.I)
-    graduation_ok = not graduation_requirements or str(config["graduation"]) in graduation_requirements
+        location = job_fit.location(job, config)["status"] != "review"
+    experience_ok = job_fit.experience(job, config)["status"] != "review"
+    graduation_ok = job_fit.graduation_matches(description, config["graduation"])
     kind_ok = not config["types"] or job["kind"] in config["types"]
     criteria = [
         (roles >= .65, "Role match needs review"), (location, "Location needs review"),
@@ -81,10 +74,10 @@ def save_job(conn, job, config, match=None):
     company = conn.execute("SELECT id FROM companies WHERE name=?", (job["company"],)).fetchone()[0]
     score, eligibility, matched = match[:3] if match else (*assess(job, config), [])
     result = conn.execute("""
-        INSERT INTO jobs(company_id,title,url,location,kind,description,source,score,eligibility,created_at,resume_matches)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(url) DO NOTHING RETURNING id
+        INSERT INTO jobs(company_id,title,url,location,kind,description,source,score,eligibility,created_at,resume_matches,work_mode)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(url) DO NOTHING RETURNING id
     """, (company, job["title"], job["url"], job["location"], job["kind"], job["description"],
-          job["source"], score, eligibility, now(), json.dumps(matched))).fetchone()
+          job["source"], score, eligibility, now(), json.dumps(matched), job.get("work_mode", "unknown"))).fetchone()
     return result[0] if result else None
 
 
@@ -121,10 +114,14 @@ def discover(provider, board):
         for posting in response.json():
             categories = posting.get("categories") or {}
             title = posting["text"]
-            detail = " ".join(clean_html(item.get("content")) for item in posting.get("lists", []))
+            detail = "\n".join(
+                "\n".join(part for part in (clean_html(item.get("text")), clean_html(item.get("content"))) if part)
+                for item in posting.get("lists", [])
+            )
             yield {"company": board, "title": title, "url": posting.get("applyUrl") or posting["hostedUrl"],
                    "location": categories.get("location") or "", "kind": kind_for(title, categories.get("commitment") or ""),
-                   "description": ((posting.get("descriptionPlain") or clean_html(posting.get("description"))) + " " + detail)[:20000],
+                   "work_mode": (posting.get("workplaceType") or "unknown").lower(),
+                   "description": ((posting.get("descriptionPlain") or clean_html(posting.get("description"))) + "\n" + detail)[:20000],
                    "source": "Lever"}
 
 

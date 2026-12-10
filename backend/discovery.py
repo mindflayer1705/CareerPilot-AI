@@ -5,7 +5,7 @@ from dataclasses import dataclass
 
 import httpx
 
-from . import agents
+from . import agents, job_fit
 from .store import rows
 
 STARTER_BOARDS = {
@@ -60,16 +60,6 @@ def signals(master):
     return {"roles": [item[1] for item in candidates[:6]], "skills": sorted(skills)}
 
 
-def location_match(job, config):
-    def normalize(text):
-        return text.casefold().replace("bengaluru", "bangalore").replace("gurugram", "gurgaon")
-
-    place = normalize(job["location"])
-    if not config["locations"]:
-        return True
-    return any(re.search(r"(?<!\w)" + re.escape(normalize(value)) + r"(?!\w)", place)
-               for value in config["locations"])
-
 
 @dataclass
 class Matcher:
@@ -91,7 +81,7 @@ class Matcher:
         role_fit = max(preference_fit, inferred_fit)
         relevant = role_fit >= .65 or bool(title_matches)
         effective = self.config | {"roles": self.roles}
-        base, eligibility = agents.assess(job, effective, location=location_match(job, self.config))
+        base, eligibility = agents.assess(job, effective, location=job_fit.location(job, self.config)["status"] != "review")
         if self.resume["roles"] or self.resume["skills"]:
             if job["source"] != "Manual" and not (matches or inferred_fit >= .65):
                 detail = "Resume match needs review"

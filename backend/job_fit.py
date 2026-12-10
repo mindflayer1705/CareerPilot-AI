@@ -1,0 +1,147 @@
+import re
+
+WORK_MODES = {"remote": "Remote", "hybrid": "Hybrid", "onsite": "On-site", "unknown": "Unspecified"}
+CITY_ALIASES = {"bengaluru": "bangalore", "gurugram": "gurgaon", "new delhi": "delhi"}
+SENIOR_TITLE = re.compile(r"\b(senior|staff|principal|manager|director|lead|sr)\b", re.I)
+EARLY_CAREER = re.compile(r"\b(fresher|entry|graduate|junior|intern(?:ship)?|new grad)\b", re.I)
+MANDATORY = re.compile(r"\b(required|must have|mandatory|essential)\b", re.I)
+PREFERRED = re.compile(r"\b(preferred|preferably|desirable|nice to have|nice-to-have|bonus|a plus|advantage|ideal(?:ly)?)\b", re.I)
+REQUIRED = re.compile(r"\b(required|requirements?|minimum|at least|must have|mandatory|essential)\b", re.I)
+NUMBER = r"\d{1,2}(?:\.\d+)?"
+GRADUATION = re.compile(
+    r"\b(?:class(?:es)? of|graduat(?:ing|ion(?: year)?|e|ed)(?:\s+(?:in|between))?)"
+    r"\s+(20\d{2}(?:\s*(?:,|/|to|and|or|[-–—])\s*20\d{2})*)", re.I,
+)
+DURATION = re.compile(
+    rf"(?<![\w.])(?P<lower>{NUMBER})\s*\+?\s*"
+    rf"(?:(?:-|–|—|to)\s*(?P<upper>{NUMBER})\s*)?"
+    r"(?P<unit>years?|yrs?|months?)\b", re.I,
+)
+EXPERIENCE = re.compile(r"\b(experience|background|working with|hands[ -]on|professional practice)\b", re.I)
+NO_EXPERIENCE = re.compile(r"\b(?:no (?:prior |previous |professional )?experience (?:is )?(?:required|needed|necessary)|freshers? (?:are )?(?:welcome|encouraged|eligible))\b", re.I)
+RESTRICTED_LOCATION = re.compile(
+    r"\b(?:us|usa|united states|uk|united kingdom|canada|india|europe|emea|apac|australia|"
+    r"north america|latin america|latam|germany|france|singapore|based in|within)\b", re.I,
+)
+
+
+def duration_label(months):
+    if months == 0:
+        return "0 years"
+    if months % 12:
+        return f"{months} month" + ("" if months == 1 else "s")
+    years = months // 12
+    return f"{years} year" + ("" if years == 1 else "s")
+
+
+def experience(job, config):
+    required, preferred = [], []
+    section = ""
+    description = job["description"]
+    for raw in re.split(r"\n|[;•●]|(?<!\d)\.(?=\s+[A-Z]|$)", description):
+        clause = " ".join(raw.split()).strip(" -")
+        if not clause:
+            continue
+        if (len(clause) <= 50 and not DURATION.search(clause)) or ":" in clause[:55]:
+            heading = clause.split(":", 1)[0]
+            if PREFERRED.search(heading):
+                section = "preferred"
+            elif REQUIRED.search(heading):
+                section = "required"
+            elif re.fullmatch(r"about .*|responsibilities|benefits|about us|what you will do", heading, re.I):
+                section = ""
+        durations = list(DURATION.finditer(clause))
+        for index, item in enumerate(durations):
+            end = durations[index + 1].start() if index + 1 < len(durations) else len(clause)
+            start = durations[index - 1].end() if index else 0
+            heading_end = clause.find(":", start, item.start())
+            fragment = clause[heading_end + 1 if heading_end >= 0 else start:end]
+            nearby = clause[max(start, item.start() - 45):min(end, item.end() + 65)]
+            if not (EXPERIENCE.search(nearby) or (section == "required" and re.search(r"\b(?:with|using|in)\b", clause[item.end():end]))):
+                continue
+            if re.search(r"\b(?:we have|our company|company has|in business|were founded)\b", nearby, re.I):
+                continue
+            months = round(float(item["lower"]) * (1 if item["unit"].lower().startswith("month") else 12))
+            # A qualifying preference applies to the duration nearest that wording.
+            mandatory = bool(MANDATORY.search(fragment))
+            optional = bool(re.search(r"\bnot (?:strictly )?required\b", fragment, re.I))
+            optional = optional or ((bool(PREFERRED.search(fragment)) or section == "preferred") and not mandatory)
+            (preferred if optional else required).append((months, clause[:220]))
+
+    explicit_none = NO_EXPERIENCE.search(description)
+    if explicit_none and not required:
+        required.append((0, explicit_none.group(0)))
+    minimum, evidence = max(required, default=(None, ""), key=lambda item: item[0])
+    preferred_months = max((months for months, _ in preferred), default=None)
+    candidate = config.get("experience_months", -1)
+    entry = bool(EARLY_CAREER.search(config["experience"]))
+    if candidate == -1:
+        candidate = 0 if entry else None
+    senior = bool(SENIOR_TITLE.search(job["title"]))
+    if minimum is not None and minimum > 0 and (candidate is None or candidate < minimum):
+        status = "review"
+        reason = "Add your relevant experience in Settings to compare." if candidate is None else (
+            f"Posting asks for at least {duration_label(minimum)}. Your profile has {duration_label(candidate)}."
+        )
+    elif senior and (entry or candidate == 0):
+        status, reason = "review", "This posting has a senior title."
+    elif minimum is not None:
+        status, reason = "match", ("No experience required." if minimum == 0 else f"At least {duration_label(minimum)} required.")
+    else:
+        status, reason = "unspecified", "No minimum experience stated."
+    if preferred_months is not None:
+        reason = f"{reason} {duration_label(preferred_months).capitalize()} preferred."
+    return {"status": status, "summary": reason, "evidence": evidence, "minimum_months": minimum,
+            "preferred_months": preferred_months, "senior_title": senior}
+
+
+def graduation_matches(description, year):
+    stated = set()
+    for group in GRADUATION.findall(description):
+        years = [int(value) for value in re.findall(r"20\d{2}", group)]
+        stated.update(years)
+        if len(years) == 2 and re.search(r"[-–—]|\bto\b", group, re.I):
+            stated.update(range(min(years), max(years) + 1))
+    return not stated or year in stated
+
+
+def normalize_place(value):
+    value = " ".join(value.casefold().split())
+    for alias, city in CITY_ALIASES.items():
+        value = re.sub(r"(?<!\w)" + re.escape(alias) + r"(?!\w)", city, value)
+    return value
+
+
+def work_mode(job):
+    mode = {"on-site": "onsite", "on_site": "onsite"}.get(job.get("work_mode"), job.get("work_mode"))
+    if mode in WORK_MODES and mode != "unknown":
+        return mode
+    for expression, mode in [(r"\bhybrid\b", "hybrid"), (r"\b(?:on[ -]?site|in[ -]office)\b", "onsite"), (r"\bremote\b", "remote")]:
+        if re.search(expression, job["location"] + " " + job["title"], re.I):
+            return mode
+    description = job["description"]
+    if re.search(r"\b(?:fully remote|100% remote|remote[- ]first|work from home)\b", description, re.I):
+        return "remote"
+    return "unknown"
+
+
+def location(job, config):
+    place = normalize_place(job["location"])
+    mode = work_mode(job)
+    locations = [normalize_place(value) for value in config["locations"]]
+    matches = [value for value in locations if value != "remote" and
+               re.search(r"(?<!\w)" + re.escape(value) + r"(?!\w)", place)]
+    remote_region = mode == "remote" and RESTRICTED_LOCATION.search(job["location"] + " " + job["title"])
+    if not locations:
+        status, summary = "unspecified", "No preferred locations set."
+    elif matches:
+        status, summary = "match", "Matches a preferred location."
+    elif "remote" in locations and mode == "remote" and not remote_region:
+        status, summary = "match", "Matches your remote preference."
+    elif remote_region and "remote" in locations:
+        status, summary = "review", "Remote listing names a region. Check whether you can work from your location."
+    elif not place and mode == "unknown":
+        status, summary = "review", "The employer has not specified a location."
+    else:
+        status, summary = "review", "Outside your preferred locations."
+    return {"status": status, "summary": summary, "mode": mode, "mode_label": WORK_MODES[mode]}
