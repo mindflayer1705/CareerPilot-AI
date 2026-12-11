@@ -14,9 +14,9 @@
   padding: 0 19px;
   isolation: isolate;
   background:
-    radial-gradient(ellipse at 42% 55%, #103b625c, transparent 66%),
-    radial-gradient(ellipse at 82% 40%, #0e2c445f, transparent 54%),
-    radial-gradient(#4686b129 1px, transparent 1px) 0 0 / 19px 19px,
+    radial-gradient(ellipse at 42% 55%, #26526758, transparent 66%),
+    radial-gradient(ellipse at 82% 40%, #2c344b58, transparent 54%),
+    radial-gradient(#5885a91b 1px, transparent 1px) 0 0 / 19px 19px,
     #080f1b;
 }
 
@@ -69,6 +69,9 @@
   border-radius: 10px;
   padding: 3px;
   color: #d7e8f6;
+  transition:
+    border-color 220ms ease,
+    background-color 220ms ease;
 }
 
 .network-stage:hover,
@@ -90,7 +93,10 @@
   border: 1.5px solid var(--neuron);
   border-radius: 50%;
   background: #0e2236;
-  box-shadow: 0 0 12px color-mix(in srgb, var(--neuron) 50%, transparent);
+  box-shadow: 0 0 9px color-mix(in srgb, var(--neuron) 30%, transparent);
+  transition:
+    border-color 500ms ease,
+    box-shadow 650ms ease;
 }
 
 .network-neuron::before {
@@ -99,6 +105,7 @@
   inset: 4px;
   border-radius: 50%;
   background: var(--neuron);
+  transition: background-color 500ms ease;
 }
 
 .network-stage-label {
@@ -127,16 +134,20 @@
 }
 .network-live .network-neuron {
   box-shadow:
-    0 0 13px #50bfff,
-    0 0 21px #46a9fa82;
+    0 0 11px #82cfd680,
+    0 0 19px #88bfe048;
 }
-.network-live .network-neuron::after {
+.network-neuron::after {
   content: "";
   position: absolute;
-  inset: -5px;
-  border: 1px solid #78deffb8;
+  inset: -7px;
   border-radius: 50%;
-  animation: network-signal 1.5s ease-out infinite;
+  background: radial-gradient(circle, #91d2e029, #84b9da00 69%);
+  opacity: 0;
+  transition: opacity 650ms ease;
+}
+.network-live .network-neuron::after {
+  opacity: 1;
 }
 
 .network-legend {
@@ -160,19 +171,39 @@
   background: var(--neuron, #719ebd);
 }
 
-@keyframes network-signal {
-  from {
-    transform: scale(0.7);
-    opacity: 0.9;
-  }
-  to {
-    transform: scale(1.6);
-    opacity: 0;
+@media (prefers-reduced-motion: reduce) {
+  .network-stage,
+  .network-neuron,
+  .network-neuron::before,
+  .network-neuron::after {
+    transition: none;
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .network-live .network-neuron::after {
-    animation: none;
-  }
+.network-motion {
+  margin-inline-start: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #b7d7df;
+  background: #1a2b38;
+  border: 1px solid #304954;
+  border-radius: 7px;
+  padding: 5px 8px;
+}
+
+.network-motion:hover:not(:disabled) {
+  background: #253a45;
+}
+
+.network-motion:disabled {
+  opacity: 0.7;
+  cursor: default;
+}
+
+.network-still .network-stage,
+.network-still .network-neuron,
+.network-still .network-neuron::before,
+.network-still .network-neuron::after {
+  transition: none;
 }
