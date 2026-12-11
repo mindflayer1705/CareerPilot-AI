@@ -259,8 +259,7 @@ small {
   font-size: 11px;
 }
 .connection i,
-.chart-legend i,
-.flow-key i {
+.chart-legend i {
   width: 7px;
   height: 7px;
   background: #b49dff;
@@ -1007,71 +1006,6 @@ pre {
   background: #30274b;
   border-color: #473b68;
   color: #d8c9ff;
-}
-.flow {
-  height: 400px;
-  min-width: 0;
-  background: #10141f;
-  border-block: 1px solid var(--border);
-}
-.react-flow .flow-node {
-  width: 164px;
-  min-height: 39px;
-  padding: 6px;
-  border: 1px solid #575e75;
-  background: #242a3b;
-  color: #e8ecf8;
-}
-.react-flow .flow-node.processing {
-  background: #233f62;
-  border-color: #6994d8;
-}
-.react-flow .flow-node.analyzing {
-  background: #3c2e63;
-  border-color: #a38afa;
-}
-.react-flow .flow-node.complete {
-  background: #20443e;
-  border-color: #55b39e;
-}
-.react-flow .flow-node.review {
-  background: #453722;
-  border-color: #bf934e;
-}
-.react-flow .flow-node.failed {
-  background: #492733;
-  border-color: #dd8297;
-}
-.react-flow .flow-node.selected-node {
-  box-shadow: 0 0 0 2px #e4d9ff;
-}
-.flow-key {
-  display: flex;
-  gap: 9px;
-  flex-wrap: wrap;
-  padding: 10px 15px;
-  color: #bfc6d8;
-  font-size: 10px;
-}
-.flow-key span {
-  display: flex;
-  gap: 4px;
-  align-items: center;
-}
-.flow-key .waiting i {
-  background: #8b92a6;
-}
-.flow-key .processing i {
-  background: #749df0;
-}
-.flow-key .complete i {
-  background: #68dab8;
-}
-.flow-key .review i {
-  background: #e0ba7d;
-}
-.flow-key .failed i {
-  background: #f28ca0;
 }
 .bars {
   display: grid;

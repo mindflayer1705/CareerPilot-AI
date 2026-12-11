@@ -35,7 +35,6 @@ import {
   Target,
   X,
 } from "lucide-react";
-import { Background, Controls, ReactFlow } from "@xyflow/react";
 import {
   Area,
   AreaChart,
@@ -45,7 +44,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import "@xyflow/react/dist/style.css";
+import WorkflowNetwork, { networkStatus } from "./WorkflowNetwork";
 import "./style.css";
 
 const sections = [
@@ -2177,113 +2176,79 @@ function Interviews({ data, run, busy, modal, setModal }) {
 function Workflow({ data, action, busy, nav }) {
   const [selected, setSelected] = useState("");
   const [runFilter, setRunFilter] = useState("");
+  // The latest discovery steps can outlast the API's recent activity window.
+  const events = [
+    ...new Map(
+      [...data.discovery_flow, ...data.events].map((event) => [
+        event.id,
+        event,
+      ]),
+    ).values(),
+  ].sort((a, b) => b.id - a.id);
   const live = runFilter
-    ? data.events.filter((event) => event.run_id === runFilter)
-    : data.events;
+    ? events.filter((event) => event.run_id === runFilter)
+    : events;
   const last = Object.fromEntries(
     [...live].reverse().map((event) => [event.step, event]),
   );
   const stepEvents = live.filter((event) => event.step === selected);
-  const steps = data.steps;
-  const nodes = steps.map((step, index) => ({
-    id: String(index),
-    data: { label: step },
-    position: { x: (index % 3) * 228, y: Math.floor(index / 3) * 92 },
-    className:
-      "flow-node " +
-      (last[step]?.state || "waiting") +
-      (selected === step ? " selected-node" : ""),
-    draggable: false,
-  }));
-  const paths = [
-    ...Array.from({ length: 6 }, (_, i) => [i, i + 1]),
-    [6, 7],
-    [6, 8],
-    [7, 15],
-    ...Array.from({ length: 10 }, (_, i) => [i + 8, i + 9]),
-  ];
-  const edges = paths.map(([a, b]) => ({
-    id: a + "-" + b,
-    source: String(a),
-    target: String(b),
-    animated: ["processing", "analyzing"].includes(last[steps[b]]?.state),
-    type: "smoothstep",
-  }));
   const runs = [
-    ...new Set(data.events.map((event) => event.run_id).filter(Boolean)),
+    ...new Set(events.map((event) => event.run_id).filter(Boolean)),
   ];
   return (
     <div className="stack">
-      <DiscoveryFlow data={data} />
+      <Panel
+        title="Workflow network"
+        subtitle="Follow live signals across the workflow. Select a node to see its activity."
+        action={
+          <Button
+            icon={Search}
+            disabled={
+              !!busy ||
+              data.discovery_running ||
+              data.settings.agent === "stopped"
+            }
+            onClick={() => {
+              setRunFilter("");
+              action("discover");
+            }}
+          >
+            {data.discovery_running ? "Finding matches…" : "Run discovery"}
+          </Button>
+        }
+      >
+        <WorkflowNetwork
+          last={last}
+          selected={selected}
+          onSelect={setSelected}
+          running={data.discovery_running}
+          discoveryRunId={data.last_discovery?.run_id}
+          historical={!!runFilter}
+        />
+      </Panel>
       <div className="overview-grid">
         <Panel
-          title="Workflow"
-          subtitle="Click a node to see its latest activity"
-          action={
-            <Button
-              icon={Search}
-              disabled={!!busy || data.settings.agent === "stopped"}
-              onClick={() => action("discover")}
-            >
-              Run discovery
-            </Button>
+          title={selected || "Node details"}
+          subtitle={
+            selected
+              ? networkStatus[last[selected]?.state] || "Waiting"
+              : "Select a node in the network"
           }
         >
-          <div className="flow">
-            <ReactFlow
-              nodes={nodes}
-              edges={edges}
-              onNodeClick={(_, node) => setSelected(steps[Number(node.id)])}
-              fitView
-              fitViewOptions={{ padding: 0.15 }}
-              minZoom={0.2}
-              nodesConnectable={false}
-              colorMode="dark"
-            >
-              <Background color="#343950" />
-              <Controls showInteractive={false} />
-            </ReactFlow>
-          </div>
-          <div className="flow-key">
-            {[
-              "waiting",
-              "processing",
-              "analyzing",
-              "complete",
-              "review",
-              "failed",
-            ].map((state) => (
-              <span className={state} key={state}>
-                <i />
-                {state}
-              </span>
-            ))}
-          </div>
-        </Panel>
-        <div className="stack">
-          <AgentCard data={data} action={action} busy={busy} nav={nav} />
-          <Panel
-            title={selected || "Node details"}
-            subtitle={
-              selected
-                ? last[selected]?.state || "Waiting"
-                : "Choose a workflow node"
-            }
-          >
-            {stepEvents.length > 0 && (
-              <div className="items">
-                {stepEvents.slice(0, 5).map((item) => (
-                  <div className="item" key={item.id}>
-                    <div>
-                      <strong>{item.detail}</strong>
-                      <small>{fmt(item.created_at)}</small>
-                    </div>
+          {stepEvents.length > 0 && (
+            <div className="items">
+              {stepEvents.slice(0, 5).map((item) => (
+                <div className="item" key={item.id}>
+                  <div>
+                    <strong>{item.detail}</strong>
+                    <small>{fmt(item.created_at)}</small>
                   </div>
-                ))}
-              </div>
-            )}
-          </Panel>
-        </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </Panel>
+        <AgentCard data={data} action={action} busy={busy} nav={nav} />
       </div>
       <Panel
         title="Activity log"

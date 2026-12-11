@@ -9,7 +9,6 @@ export default defineConfig({
       output: {
         manualChunks: {
           charts: ["recharts"],
-          workflow: ["@xyflow/react"],
         },
       },
     },
