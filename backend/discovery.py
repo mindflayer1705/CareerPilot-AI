@@ -2,6 +2,7 @@ import json
 import os
 import re
 from dataclasses import dataclass
+from datetime import datetime, timezone
 
 import httpx
 
@@ -11,12 +12,14 @@ from .store import rows
 STARTER_BOARDS = {
     "greenhouse": ("stripe", "inmobi", "zscaler", "twilio", "databricks", "airbnb"),
     "lever": ("mindtickle",),
+    "ashby": ("ramp", "notion"),
 }
 
 # Role families pair public search terms with skills that can be found in resume text.
 ROLE_SKILLS = {
+    "Generative AI Engineer": ("generative ai", "llm", "langchain", "rag", "hugging face", "prompt engineering", "vector databases"),
     "Machine Learning Engineer": ("machine learning", "deep learning", "pytorch", "tensorflow", "scikit-learn", "nlp", "computer vision"),
-    "Data Scientist": ("data science", "statistics", "machine learning", "pandas", "numpy", "predictive modeling"),
+    "Data Scientist": ("data science", "statistics", "machine learning", "pandas", "numpy", "predictive modeling", "jupyter", "r programming"),
     "Data Analyst": ("data analysis", "sql", "excel", "tableau", "power bi", "dashboards"),
     "Python Developer": ("python", "django", "flask", "fastapi"),
     "Frontend Developer": ("react", "javascript", "typescript", "angular", "vue", "css", "html"),
@@ -38,27 +41,149 @@ ROLE_SKILLS = {
     "Customer Support Specialist": ("customer support", "customer service", "zendesk", "troubleshooting", "technical support"),
     "Content Writer": ("copywriting", "editing", "technical writing", "content writing", "content strategy"),
 }
-SKILL_TERMS = sorted({skill for skills in ROLE_SKILLS.values() for skill in skills})
-SKILL_PATTERN = re.compile(r"(?<![\w+#])(" + "|".join(map(re.escape, sorted(SKILL_TERMS, key=len, reverse=True)))
+SKILL_ALIASES = {"python3": "python", "python 3": "python", "scikit learn": "scikit-learn",
+                 "sklearn": "scikit-learn", "powerbi": "power bi", "nodejs": "node.js",
+                 "node js": "node.js", "reactjs": "react", "react.js": "react",
+                 "postgres": "postgresql", "llms": "llm", "large language models": "llm",
+                 "retrieval augmented generation": "rag", "amazon web services": "aws"}
+SKILL_TERMS = {skill for skills in ROLE_SKILLS.values() for skill in skills} | SKILL_ALIASES.keys()
+SKILL_PATTERN = re.compile(r"(?<![\w+#])(" + "|".join(map(re.escape, sorted(SKILL_TERMS, key=lambda term: (-len(term), term))))
                            + r")(?![\w+#])", re.I)
 
 
+SECTION_NAMES = {
+    "summary": ("summary", "profile", "objective", "career objective", "professional summary", "about me"),
+    "education": ("education", "academic background", "academic qualifications"),
+    "experience": ("experience", "work experience", "professional experience", "employment", "work history"),
+    "internship": ("internships", "internship experience", "internship"),
+    "projects": ("projects", "personal projects", "academic projects", "selected projects", "project experience"),
+    "skills": ("skills", "technical skills", "skills and abilities", "core competencies", "technologies"),
+    "training": ("coursework", "training", "certifications", "certificates", "certifications and training", "courses"),
+    "other": ("publications", "leadership", "volunteering", "interests", "activities", "achievements", "languages"),
+}
+SECTIONS = {name: category for category, names in SECTION_NAMES.items() for name in names}
+EVIDENCE_LEVELS = {"listed": 1, "training": 1, "project": 2, "work": 3}
+LEARNING = re.compile(r"\b(?:currently learning|learning to use|beginner in|basics of|familiar with|exposure to|intro(?:duction)? to)\b", re.I)
+NEGATIVE = re.compile(r"\b(?:no (?:prior )?experience (?:with|in)|never used|unfamiliar with|no knowledge of|do not know)\b", re.I)
+APPLIED = re.compile(r"\b(?:built|created|implemented|analyzed|developed|trained|designed|automated|deployed|engineered|project|portfolio|used)\b", re.I)
+EARLY_SIGNAL = re.compile(r"\b(?:entry[- ]level|freshers?|junior|intern(?:ship)?|graduate trainee|trainee|apprentice|new grad(?:uate)?|early careers?|student|recent graduates?)\b", re.I)
+BENEFIT = re.compile(r"^(?:about (?:us|the company)|benefits|perks|our culture|what we offer|equal opportunity)$", re.I)
+
+
 def skills_in(text):
-    return {match.lower() for match in SKILL_PATTERN.findall(text)}
+    return {SKILL_ALIASES.get(match, match) for raw in SKILL_PATTERN.findall(text) if (match := raw.lower())}
+
+
+def section_line(line):
+    heading, separator, content = line.strip().partition(":")
+    kind = SECTIONS.get(re.sub(r"[^a-z ]", "", heading.lower()).strip())
+    return kind, content.strip() if separator else ""
 
 
 def signals(master):
     text = master["text"] if master else ""
-    skills = skills_in(text)
+    evidence = {}
+    sections = set()
+    graduation = None
+    explicit_roles = set()
+    section = ""
+    for raw in text.splitlines():
+        line = raw.strip(" -•●▪\t")
+        if not line:
+            continue
+        kind, content = section_line(line)
+        if kind:
+            section = kind
+            sections.add(kind)
+            line = content
+        if not line:
+            continue
+        if section in {"education", "summary"} or re.search(r"graduat|expected", line, re.I):
+            year = re.search(r"\b(?:expected|class of|graduat(?:ing|ion)(?: year)?(?: in)?)[^0-9]{0,16}(20\d{2})\b", line, re.I)
+            if year:
+                graduation = int(year[1])
+        for clause in re.split(r"[;•]|[.!?]\s+(?=[A-Z])", line):
+            if NEGATIVE.search(clause):
+                continue
+            for role in ROLE_SKILLS:
+                if section not in {"education", "training", "skills"} and re.search(
+                        r"(?<!\w)" + re.escape(role) + r"s?(?!\w)", clause, re.I):
+                    explicit_roles.add(role)
+            if LEARNING.search(clause) or section == "training":
+                level = "training"
+            elif section in {"experience", "internship"}:
+                level = "work"
+            elif section == "projects" or APPLIED.search(clause):
+                level = "project"
+            else:
+                level = "listed"
+            for skill in skills_in(clause):
+                previous = evidence.get(skill)
+                if not previous or EVIDENCE_LEVELS[previous["level"]] < EVIDENCE_LEVELS[level]:
+                    evidence[skill] = {"level": level, "source": section or "resume", "quote": clause.strip()[:180]}
     candidates = []
     for role, clues in ROLE_SKILLS.items():
-        explicit = bool(re.search(r"(?<!\w)" + re.escape(role) + r"s?(?!\w)", text, re.I))
-        overlap = len(skills.intersection(clues))
-        if explicit or overlap >= 2 or (role == "Python Developer" and "python" in skills):
-            candidates.append((3 * explicit + overlap, role))
+        overlap = set(clues) & evidence.keys()
+        applied = sum(EVIDENCE_LEVELS[evidence[skill]["level"]] >= 2 for skill in overlap)
+        explicit = role in explicit_roles
+        if explicit or (applied and (len(overlap) >= 2 or role == "Python Developer")) or len(overlap) >= 3:
+            candidates.append((4 * explicit + 2 * applied + len(overlap), role))
     candidates.sort(key=lambda item: (-item[0], item[1]))
-    return {"roles": [item[1] for item in candidates[:6]], "skills": sorted(skills)}
+    return {"roles": [item[1] for item in candidates[:8]], "skills": sorted(evidence), "evidence": evidence,
+            "sections": sorted(sections), "graduation": graduation}
 
+
+def requirements(description):
+    required, preferred, mentioned, clues = set(), set(), set(), []
+    section = ""
+    for raw in re.split(r"\n|[;•●]|(?<!\d)\.(?=\s+[A-Z]|$)", description):
+        line = " ".join(raw.split()).strip(" -")
+        if not line:
+            continue
+        header, colon, value = line.partition(":")
+        if BENEFIT.fullmatch(header):
+            section = "skip"
+        elif len(header) < 64 and (colon or not skills_in(header)):
+            if job_fit.PREFERRED.search(header):
+                section = "preferred"
+            elif re.fullmatch(r"(?:basic |minimum |required )?qualifications|(?:minimum )?requirements|what you(?:'ll| will) (?:need|bring)|eligibility|must haves?", header, re.I):
+                section = "required"
+            elif re.fullmatch(r"responsibilities|what you(?:'ll| will) do|about the role", header, re.I):
+                section = ""
+        if section == "skip":
+            continue
+        content = value.strip() if colon and len(header) < 64 and (
+            job_fit.PREFERRED.search(header) or job_fit.REQUIRED.search(header) or header.lower().endswith("qualifications")
+        ) else line
+        terms = skills_in(content)
+        optional = (bool(job_fit.PREFERRED.search(content)) and not job_fit.MANDATORY.search(content)
+                    or bool(re.search(r"\bnot required\b", content, re.I)))
+        mandatory = not optional and (job_fit.MANDATORY.search(content) or
+                                      section == "required" and not re.search(r"\b(?:one of|either|or)\b", content, re.I))
+        mandatory = mandatory and not re.search(r"\b(?:one of|either|or)\b", content, re.I)
+        if mandatory:
+            required.update(terms)
+        elif optional or section == "preferred":
+            preferred.update(terms)
+        else:
+            mentioned.update(terms)
+        if len(clues) < 12 and (mandatory or section == "required" or (colon and content and job_fit.REQUIRED.search(header))
+                or re.search(r"\b(?:authori[sz]ation|eligible to work|visa sponsorship|currently enrolled|degree required|class of|graduat|deadline|relocation|certification required)", content, re.I)):
+            if content and content not in clues:
+                clues.append(content[:240])
+    return {"required": sorted(required), "preferred": sorted(preferred - required),
+            "mentioned": sorted(mentioned - required - preferred), "conditions": clues}
+
+
+def source_date(value):
+    if not value:
+        return ""
+    try:
+        stamp = datetime.fromtimestamp(value / 1000, timezone.utc) if isinstance(value, (int, float)) else datetime.fromisoformat(value)
+        stamp = stamp.replace(tzinfo=timezone.utc) if stamp.tzinfo is None else stamp.astimezone(timezone.utc)
+        return stamp.isoformat(timespec="seconds") if 2000 <= stamp.year <= datetime.now(timezone.utc).year + 1 else ""
+    except (ValueError, TypeError, OverflowError, OSError):
+        return ""
 
 
 @dataclass
@@ -70,26 +195,57 @@ class Matcher:
     def roles(self):
         return list(dict.fromkeys([*self.config["roles"], *self.resume["roles"]]))
 
+    @property
+    def effective_config(self):
+        config = self.config | {"roles": self.roles, "graduation": self.config["graduation"] or self.resume["graduation"] or 0}
+        if not config["experience"] and config["experience_months"] < 0:
+            if config["graduation"] >= datetime.now(timezone.utc).year or (
+                    "experience" not in self.resume["sections"] and "education" in self.resume["sections"]):
+                config["experience"] = "Fresher"
+        return config
+
+    def assess(self, job):
+        title = job["title"]
+        config = self.effective_config
+        needed = requirements(job["description"])
+        evidence = self.resume["evidence"]
+        words = set(needed["required"] + needed["preferred"] + needed["mentioned"]) | skills_in(title)
+        matches = sorted(words & evidence.keys(), key=lambda skill: (-EVIDENCE_LEVELS[evidence[skill]["level"]], skill))
+        applied = [skill for skill in matches if EVIDENCE_LEVELS[evidence[skill]["level"]] >= 2]
+        missing = sorted(set(needed["required"]) - evidence.keys())
+        undersupported = sorted(set(needed["required"]) & evidence.keys() - set(applied))
+        role_fit = max(agents.role_match(title, self.config["roles"]), agents.role_match(title, self.resume["roles"]))
+        relevant = role_fit >= .65
+        eligibility_experience = job_fit.experience(job, config)
+        early_profile = config["experience_months"] == 0 or bool(job_fit.EARLY_CAREER.search(config["experience"]))
+        early_role = bool(EARLY_SIGNAL.search(title) or re.search(r"\b(?:engineer|developer|analyst) i\b|\bassociate (?:software engineer|developer|analyst)\b", title, re.I) or (
+            job["kind"] == "internship" or eligibility_experience["minimum_months"] == 0
+            or re.search(r"\b(?:freshers? welcome|new graduates?|recent graduates?|no experience required|entry[- ]level role)\b",
+                         job["description"], re.I)))
+        reasons = []
+        if early_profile and not early_role and job["source"] != "Manual":
+            reasons.append("Entry-level hiring is not stated")
+        if missing and self.resume["skills"]:
+            reasons.append("Required skills not evidenced in the resume")
+        if undersupported and job["source"] != "Manual":
+            reasons.append("Some required skills are listed without project or work evidence")
+        if job["source"] != "Manual" and not matches:
+            reasons.append("No matching skills found in the resume")
+        base, eligibility = agents.assess(job, config)
+        if reasons:
+            eligibility = "; ".join(([eligibility] if eligibility != "Eligible" else []) + reasons)
+        score = round(base * .65 + min(35, sum(EVIDENCE_LEVELS[evidence[skill]["level"]] * 3 for skill in matches))
+                      - min(20, len(missing) * 5))
+        details = needed | {"missing": missing, "limited_evidence": undersupported,
+                            "evidence": [{"skill": skill, **evidence[skill]} for skill in matches[:12]],
+                            "career_level": "Early career" if early_role else "Level unspecified",
+                            "experience": eligibility_experience, "recommended": relevant and eligibility == "Eligible"}
+        if eligibility_experience["senior_title"] or (eligibility_experience["minimum_months"] or 0) >= 24:
+            details["career_level"] = "Experienced"
+        return max(0, score), eligibility, matches, relevant, details
+
     def measure(self, job):
-        job_title = job["title"]
-        matches = sorted(skills_in(job_title + "\n" + job["description"]).intersection(self.resume["skills"]))
-        title_matches = skills_in(job_title).intersection(matches)
-        explicit_roles = self.config["roles"]
-        preference_fit = agents.role_match(job_title, explicit_roles)
-        inferred_fit = agents.role_match(job_title, self.resume["roles"])
-        # Common skills appearing somewhere in a long description do not make the role relevant.
-        role_fit = max(preference_fit, inferred_fit)
-        relevant = role_fit >= .65 or bool(title_matches)
-        effective = self.config | {"roles": self.roles}
-        base, eligibility = agents.assess(job, effective, location=job_fit.location(job, self.config)["status"] != "review")
-        if self.resume["roles"] or self.resume["skills"]:
-            if job["source"] != "Manual" and not (matches or inferred_fit >= .65):
-                detail = "Resume match needs review"
-                eligibility = detail if eligibility == "Eligible" else f"{eligibility}; {detail}"
-            score = round(base * .8 + min(20, len(matches) * 5 + 5 * bool(title_matches)))
-        else:
-            score = base
-        return score, eligibility, matches, relevant
+        return self.assess(job)[:4]
 
     def rescore(self, conn):
         for job in rows(conn, "SELECT * FROM jobs"):
@@ -110,7 +266,7 @@ def adzuna_enabled():
 def adzuna_queries(matcher):
     if not adzuna_enabled():
         return []
-    roles = list(dict.fromkeys([*matcher.resume["roles"], *matcher.config["roles"]]))
+    roles = matcher.roles
     locations = matcher.config["locations"][:3] or [""]
     return [(role, location) for role in roles[:4] for location in locations]
 
@@ -134,4 +290,5 @@ def adzuna(role, location):
         yield {"company": (posting.get("company") or {}).get("display_name") or "Company undisclosed",
                "title": title, "url": posting["redirect_url"], "location": place,
                "kind": agents.kind_for(title, (posting.get("contract_time") or "").replace("_", "-")),
-               "description": agents.clean_html(posting.get("description"))[:20000], "source": "Adzuna"}
+               "description": agents.clean_html(posting.get("description"))[:20000], "source": "Adzuna",
+               "source_date": source_date(posting.get("created")), "date_kind": "listed"}

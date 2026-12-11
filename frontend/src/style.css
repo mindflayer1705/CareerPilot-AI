@@ -1314,3 +1314,53 @@ pre {
     animation: none;
   }
 }
+
+.fit-section {
+  border-top: 1px solid var(--border);
+  margin: 14px 0;
+  padding-top: 13px;
+  color: #c7d4e8;
+}
+.fit-section p,
+.resume-reviewed p {
+  margin: 6px 0;
+}
+.fit-section ul,
+.resume-reviewed ul {
+  padding-inline-start: 21px;
+}
+.fit-section li + li,
+.resume-reviewed li + li {
+  margin-top: 5px;
+}
+.fit-section details,
+.resume-reviewed details {
+  margin: 12px 0;
+}
+.resume-reviewed summary,
+.fit-section summary {
+  color: #a7ccf4;
+  font-weight: 600;
+  cursor: pointer;
+}
+.resume-reviewed a:not(.button) {
+  color: #91caff;
+  text-decoration: underline;
+}
+.research-form {
+  padding: 8px 0;
+}
+.resume-reviewed {
+  font-size: 0.86rem;
+}
+.resume-reviewed .review-passes {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 7px;
+}
+.review-passes > li {
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 8px;
+}

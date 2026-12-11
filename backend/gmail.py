@@ -5,6 +5,7 @@ from email.utils import parseaddr
 from pathlib import Path
 
 from .agents import clean_html, resume_file
+from .resume_review import formatted_file
 from . import store
 
 SCOPES = ["https://www.googleapis.com/auth/gmail.send", "https://www.googleapis.com/auth/gmail.readonly"]
@@ -48,7 +49,8 @@ def send(api, item, from_email, nonce):
     message["Subject"] = item["subject"]
     message["Message-ID"] = f"<{message_id(item['id'], nonce)}>"
     message.set_content(item["body"])
-    message.add_attachment(resume_file(item["tailored"], "pdf"), maintype="application",
+    render = formatted_file if item.get("resume_review") not in (None, "{}") else resume_file
+    message.add_attachment(render(item["tailored"], "pdf"), maintype="application",
                            subtype="pdf", filename="Resume.pdf")
     raw = base64.urlsafe_b64encode(message.as_bytes()).decode()
     return api.users().messages().send(userId="me", body={"raw": raw}).execute()

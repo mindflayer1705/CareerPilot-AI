@@ -17,7 +17,7 @@ DURATION = re.compile(
     rf"(?:(?:-|–|—|to)\s*(?P<upper>{NUMBER})\s*)?"
     r"(?P<unit>years?|yrs?|months?)\b", re.I,
 )
-EXPERIENCE = re.compile(r"\b(experience|background|working with|hands[ -]on|professional practice)\b", re.I)
+EXPERIENCE = re.compile(r"\b(experience|exp|background|working (?:with|as|in)|hands[ -]on|professional practice|building|developing|designing|managing|leading)\b", re.I)
 NO_EXPERIENCE = re.compile(r"\b(?:no (?:prior |previous |professional )?experience (?:is )?(?:required|needed|necessary)|freshers? (?:are )?(?:welcome|encouraged|eligible))\b", re.I)
 RESTRICTED_LOCATION = re.compile(
     r"\b(?:us|usa|united states|uk|united kingdom|canada|india|europe|emea|apac|australia|"

@@ -1055,6 +1055,74 @@ function DiscoveryFlow({ data, nav }) {
   );
 }
 
+function postingDate(job) {
+  const timestamp = job.source_date && Date.parse(job.source_date);
+  const posted = timestamp && job.date_kind === "posted";
+  const age = posted ? Date.now() - timestamp : Infinity;
+  const label = {
+    posted: "Posted",
+    updated: "Source updated",
+    listed: "Listed by aggregator",
+  }[job.date_kind];
+  return {
+    recent: age >= 0 && age < 7 * 86400000,
+    label: timestamp
+      ? (label || "Source date") + " · " + fmt(job.source_date)
+      : "Posting date unavailable",
+  };
+}
+
+function JobRequirements({ job }) {
+  const fit = job.job_fit;
+  return (
+    <section className="fit-section" aria-label="Job requirements">
+      <h3>Job requirements</h3>
+      <p>
+        {postingDate(job).label} · {fit.career_level}
+      </p>
+      {fit.required.length > 0 && (
+        <p>
+          <strong>Required skills:</strong> {fit.required.join(", ")}
+        </p>
+      )}
+      {fit.preferred.length > 0 && (
+        <p>
+          <strong>Preferred skills:</strong> {fit.preferred.join(", ")}
+        </p>
+      )}
+      {fit.missing.length > 0 && (
+        <p>
+          <strong>Missing resume evidence:</strong> {fit.missing.join(", ")}
+        </p>
+      )}
+      {fit.limited_evidence.length > 0 && (
+        <p>
+          <strong>Listed or studied:</strong> {fit.limited_evidence.join(", ")}
+        </p>
+      )}
+      {fit.conditions.length > 0 && (
+        <ul>
+          {fit.conditions.map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
+      )}
+      {fit.evidence.length > 0 && (
+        <details>
+          <summary>Resume evidence for this job</summary>
+          <ul>
+            {fit.evidence.map(({ skill, source, level, quote }) => (
+              <li key={skill}>
+                <strong>{skill}</strong> · {level} · {source}. “{quote}”
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </section>
+  );
+}
+
 function OpportunityFit({ job }) {
   return (
     <div className="opportunity-fit">
@@ -1085,6 +1153,7 @@ function JobTable({ jobs, select, showFit = false }) {
             <th>Role</th>
             <th>Location</th>
             {showFit && <th>Experience</th>}
+            {showFit && <th>Requirements</th>}
             <th>Match</th>
             <th>Status</th>
           </tr>
@@ -1099,6 +1168,14 @@ function JobTable({ jobs, select, showFit = false }) {
                 <small>
                   {job.company} · {job.kind} · {job.source}
                 </small>
+                {showFit && (
+                  <small>
+                    {postingDate(job).recent && (
+                      <Badge tone="mint">New posting</Badge>
+                    )}{" "}
+                    {postingDate(job).label}
+                  </small>
+                )}
                 {job.resume_matches?.length > 0 && (
                   <small>
                     Resume matches: {job.resume_matches.slice(0, 4).join(", ")}
@@ -1112,6 +1189,23 @@ function JobTable({ jobs, select, showFit = false }) {
               {showFit && (
                 <td className="experience-cell">
                   <span>{job.experience_fit.summary}</span>
+                </td>
+              )}
+              {showFit && (
+                <td className="experience-cell">
+                  {job.job_fit.required.length > 0 && (
+                    <small>
+                      Requires {job.job_fit.required.slice(0, 5).join(", ")}
+                    </small>
+                  )}
+                  {job.job_fit.missing.length > 0 && (
+                    <small>
+                      Evidence gap: {job.job_fit.missing.slice(0, 4).join(", ")}
+                    </small>
+                  )}
+                  <small>
+                    {job.job_fit.conditions[0] || job.job_fit.career_level}
+                  </small>
                 </td>
               )}
               <td>
@@ -1190,7 +1284,12 @@ function JobForm({ run, close, busy }) {
 
 function Finder({ data, run, busy, modal, setModal, action, nav }) {
   const [search, setSearch] = useState("");
-  const [eligible, setEligible] = useState(false);
+  const [view, setView] = useState("recommended");
+  const [recent, setRecent] = useState(false);
+  const suggestedCount = data.jobs.filter(
+    (job) => job.job_fit.recommended,
+  ).length;
+  const reviewCount = data.jobs.length - suggestedCount;
   const [location, setLocation] = useState("");
   const [arrangement, setArrangement] = useState("");
   const [experience, setExperience] = useState("");
@@ -1205,7 +1304,11 @@ function Finder({ data, run, busy, modal, setModal, action, nav }) {
   const jobs = [...data.jobs]
     .filter(
       (job) =>
-        (!eligible || job.eligibility === "Eligible") &&
+        (view === "all" ||
+          (view === "recommended"
+            ? job.job_fit.recommended
+            : !job.job_fit.recommended)) &&
+        (!recent || postingDate(job).recent) &&
         (!location.trim() ||
           normalizeLocation(job.location).includes(
             normalizeLocation(location),
@@ -1219,8 +1322,9 @@ function Finder({ data, run, busy, modal, setModal, action, nav }) {
     )
     .sort(
       (a, b) =>
-        Number(b.eligibility === "Eligible") -
-          Number(a.eligibility === "Eligible") || b.score - a.score,
+        Number(b.job_fit.recommended) - Number(a.job_fit.recommended) ||
+        b.score - a.score ||
+        Number(postingDate(b).recent) - Number(postingDate(a).recent),
     );
   return (
     <>
@@ -1253,6 +1357,34 @@ function Finder({ data, run, busy, modal, setModal, action, nav }) {
             </Button>
           </div>
         )}
+        {data.profile && (
+          <details className="inset">
+            <summary>Review resume analysis</summary>
+            <div className="fit-section">
+              <p>
+                <strong>Sections recognized:</strong>{" "}
+                {data.resume_signals.sections.join(", ") ||
+                  "No standard headings found"}
+              </p>
+              {data.resume_signals.graduation && (
+                <p>
+                  <strong>Graduation in resume:</strong>{" "}
+                  {data.resume_signals.graduation}
+                </p>
+              )}
+              <ul>
+                {Object.entries(data.resume_signals.evidence).map(
+                  ([skill, entry]) => (
+                    <li key={skill}>
+                      <strong>{skill}</strong> · {entry.level} · {entry.source}.
+                      “{entry.quote}”
+                    </li>
+                  ),
+                )}
+              </ul>
+            </div>
+          </details>
+        )}
         {lastDiscovery && (looking || lastDiscovery.state !== "processing") && (
           <div className="inline-notice" role="status">
             {lastDiscovery.detail}
@@ -1275,10 +1407,10 @@ function Finder({ data, run, busy, modal, setModal, action, nav }) {
         <label className="check">
           <input
             type="checkbox"
-            checked={eligible}
-            onChange={(event) => setEligible(event.target.checked)}
-          />{" "}
-          Eligible only
+            checked={recent}
+            onChange={(event) => setRecent(event.target.checked)}
+          />
+          Posted in last 7 days
         </label>
         <div className="toolbar-actions">
           <Button
@@ -1353,6 +1485,23 @@ function Finder({ data, run, busy, modal, setModal, action, nav }) {
         title="Opportunities"
         subtitle={jobs.length + " matching opportunities"}
       >
+        <div className="tabs" aria-label="Opportunity views">
+          {[
+            ["recommended", `Recommended (${suggestedCount})`],
+            ["review", `Needs review (${reviewCount})`],
+            ["all", "All saved"],
+          ].map(([value, label]) => (
+            <button
+              type="button"
+              key={value}
+              aria-pressed={view === value}
+              className={view === value ? "active" : ""}
+              onClick={() => setView(value)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
         {jobs.length ? (
           <JobTable
             jobs={jobs}
@@ -1369,7 +1518,7 @@ function Finder({ data, run, busy, modal, setModal, action, nav }) {
             }
           >
             {data.jobs.length
-              ? "Try a different location or experience filter."
+              ? "Try changing the filters or check Needs review for listings with experience or evidence gaps."
               : "Run resume-based discovery or add an opportunity manually."}
           </Empty>
         )}
@@ -1408,6 +1557,28 @@ function JobDetails({ data, job, run, busy, close }) {
     interview_at: localInput(job.interview_at),
     interview_notes: job.interview_notes,
   });
+  const [researchUrl, setResearchUrl] = useState("");
+  const [researchNote, setResearchNote] = useState("");
+  const [reviewed, setReviewed] = useState(null);
+  const [reviewing, setReviewing] = useState(false);
+
+  async function requestResume(event) {
+    event.preventDefault();
+    setReviewing(true);
+    await run(
+      "/jobs/" + job.id + "/specialized-resume",
+      "POST",
+      {
+        sources: researchUrl.trim()
+          ? [{ url: researchUrl.trim(), note: researchNote.trim() }]
+          : [],
+      },
+      "Specialized resume reviewed and saved.",
+      setReviewed,
+    );
+    setReviewing(false);
+  }
+
   const activity = data.emails.filter((email) => email.job_id === job.id);
   return (
     <Modal title={job.title} close={close}>
@@ -1426,6 +1597,7 @@ function JobDetails({ data, job, run, busy, close }) {
         <span>Applied: {fmt(job.applied_at)}</span>
       </div>
       <OpportunityFit job={job} />
+      <JobRequirements job={job} />
       <p className="long-text">{job.description || "No description saved."}</p>
       <div className="toolbar">
         <a className="button" href={job.url} target="_blank" rel="noreferrer">
@@ -1454,20 +1626,70 @@ function JobDetails({ data, job, run, busy, close }) {
             )
           }
         >
-          Prepare application
+          Prepare outreach
         </Button>
         {job.resume_id && (
-          <a
-            className="button"
-            href={profileDownload(
-              "/api/resumes/" + job.resume_id + "/pdf",
-              data.profile_id,
-            )}
+          <Button
+            type="button"
+            icon={FileText}
+            disabled={!!busy}
+            onClick={() =>
+              run(
+                "/resumes/" + job.resume_id,
+                "GET",
+                undefined,
+                "",
+                setReviewed,
+              )
+            }
           >
-            Resume v{job.resume_id} <ArrowDownToLine size={15} />
-          </a>
+            View resume review
+          </Button>
         )}
       </div>
+      <section className="fit-section" aria-label="Specialized resume">
+        <h3>Specialized resume</h3>
+        <p>
+          Request a company-specific review before downloading. You can include
+          a public hiring guide or candidate account.
+        </p>
+        <form className="form research-form" onSubmit={requestResume}>
+          <Field label="Public example or guide URL">
+            <input
+              type="url"
+              value={researchUrl}
+              onChange={(event) => setResearchUrl(event.target.value)}
+            />
+          </Field>
+          <Field label="What to consider from the example">
+            <input
+              value={researchNote}
+              maxLength={500}
+              disabled={!researchUrl}
+              onChange={(event) => setResearchNote(event.target.value)}
+            />
+          </Field>
+          <Button
+            type="submit"
+            variant="primary"
+            icon={Sparkles}
+            disabled={!!busy || !data.profile}
+          >
+            {reviewing
+              ? "Researching and reviewing…"
+              : "Request specialized resume"}
+          </Button>
+        </form>
+        {reviewing && (
+          <p role="status">
+            Checking company guidance, resume evidence, layout and readable
+            exports.
+          </p>
+        )}
+        {reviewed && (
+          <ResumeResult version={reviewed} profileId={data.profile_id} />
+        )}
+      </section>
       <form
         className="form detail-form"
         onSubmit={(event) => {
@@ -1593,6 +1815,125 @@ function Tracker({ data, run, busy, modal, setModal }) {
         setModal={setModal}
       />
     </>
+  );
+}
+
+function ResumeResult({ version, profileId, compare = false }) {
+  const review = version.review;
+  const reviewed = !!review?.checks?.length;
+  const exports = reviewed ? review.exports : ["pdf", "docx"];
+  return (
+    <div className="resume-reviewed">
+      {reviewed && (
+        <>
+          <h3>Resume review</h3>
+          <ul className="review-passes">
+            {review.checks.map(({ name, status, detail }) => (
+              <li key={name}>
+                <strong>{name}</strong>{" "}
+                <Badge tone={status === "pass" ? "mint" : "amber"}>
+                  {status === "pass" ? "Checked" : "Review"}
+                </Badge>
+                <p>{detail}</p>
+              </li>
+            ))}
+          </ul>
+          <details open>
+            <summary>Company research and application format</summary>
+            {review.format_evidence.map((line) => (
+              <p key={line}>Posting: “{line}”</p>
+            ))}
+            <ul>
+              {review.sources.map((source) => (
+                <li key={source.url}>
+                  <a href={source.url} target="_blank" rel="noreferrer">
+                    {source.title}
+                  </a>{" "}
+                  · {source.kind}
+                  {source.note && <p>{source.note}</p>}
+                </li>
+              ))}
+            </ul>
+            {review.search_completed &&
+              !review.sources.some(
+                (source) => source.kind === "Public candidate account",
+              ) && (
+                <p>
+                  No public first-person candidate accounts were found in the
+                  sources searched.
+                </p>
+              )}
+            {!review.search_completed && (
+              <p>
+                Automatic public search wasn’t available for this review. These
+                searches open in your browser.
+              </p>
+            )}
+            <div className="toolbar">
+              {review.search_links.map((link) => (
+                <a
+                  key={link.url}
+                  className="button"
+                  href={link.url}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  {link.title} <ArrowUpRight size={14} />
+                </a>
+              ))}
+            </div>
+            <small>
+              Candidate accounts and examples describe individual experiences.
+              Follow the employer’s posting and upload instructions.
+            </small>
+          </details>
+          <details open>
+            <summary>How to prepare for this role</summary>
+            <ul>
+              {review.coaching.map((tip) => (
+                <li key={tip}>{tip}</li>
+              ))}
+            </ul>
+          </details>
+        </>
+      )}
+      <div className={compare ? "comparison" : ""}>
+        {compare && (
+          <div>
+            <h3>Master resume</h3>
+            <pre>{version.original}</pre>
+          </div>
+        )}
+        <div>
+          <h3>{reviewed ? "Final resume text" : "Tailored resume"}</h3>
+          <pre>{version.tailored}</pre>
+        </div>
+      </div>
+      {reviewed && review.format_evidence.length > 0 && (
+        <p>
+          {review.recommended_exports.length
+            ? "Checked export matching the posting: " +
+              review.recommended_exports
+                .map((item) => item.toUpperCase())
+                .join(", ")
+            : "Check the employer’s upload form before submitting either export."}
+        </p>
+      )}
+      <div className="toolbar">
+        {exports.map((kind) => (
+          <a
+            key={kind}
+            className="button"
+            href={profileDownload(
+              "/api/resumes/" + version.id + "/" + kind,
+              profileId,
+            )}
+          >
+            <ArrowDownToLine size={16} /> {kind.toUpperCase()}
+          </a>
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -1739,7 +2080,8 @@ function Resumes({ data, run, busy }) {
           </div>
         ) : (
           <Empty icon={FileText} title="No tailored resumes yet">
-            Prepare an application from Opportunity Finder to create a version.
+            Open a saved job in Opportunity Finder and request a specialized
+            resume.
           </Empty>
         )}
       </Panel>
@@ -1748,44 +2090,7 @@ function Resumes({ data, run, busy }) {
           title={version.title + " · Version " + version.id}
           close={() => setVersion(null)}
         >
-          <div className="detail-meta">
-            <Badge tone="mint">Source claims preserved</Badge>
-            <span>
-              {version.matched.length
-                ? "Matches: " + version.matched.join(", ")
-                : "No shared keywords found."}
-            </span>
-          </div>
-          <div className="comparison">
-            <div>
-              <h3>Master resume</h3>
-              <pre>{version.original}</pre>
-            </div>
-            <div>
-              <h3>Tailored resume</h3>
-              <pre>{version.tailored}</pre>
-            </div>
-          </div>
-          <div className="toolbar">
-            <a
-              className="button"
-              href={profileDownload(
-                "/api/resumes/" + version.id + "/pdf",
-                data.profile_id,
-              )}
-            >
-              <ArrowDownToLine size={16} /> PDF
-            </a>
-            <a
-              className="button"
-              href={profileDownload(
-                "/api/resumes/" + version.id + "/docx",
-                data.profile_id,
-              )}
-            >
-              <ArrowDownToLine size={16} /> DOCX
-            </a>
-          </div>
+          <ResumeResult version={version} profileId={data.profile_id} compare />
         </Modal>
       )}
     </div>
@@ -2409,10 +2714,9 @@ function Preferences({ data, run, busy }) {
   const [value, set] = useState(() => ({
     ...data.settings,
     ...Object.fromEntries(
-      ["roles", "locations", "types", "greenhouse", "lever"].map((key) => [
-        key,
-        data.settings[key].join(", "),
-      ]),
+      ["roles", "locations", "types", "greenhouse", "lever", "ashby"].map(
+        (key) => [key, data.settings[key].join(", ")],
+      ),
     ),
   }));
   const numberFields = [
@@ -2430,7 +2734,14 @@ function Preferences({ data, run, busy }) {
     body.experience_months =
       body.experience_months === "" ? -1 : Number(body.experience_months);
     for (const [key] of numberFields) body[key] = Number(body[key]);
-    for (const key of ["roles", "locations", "types", "greenhouse", "lever"])
+    for (const key of [
+      "roles",
+      "locations",
+      "types",
+      "greenhouse",
+      "lever",
+      "ashby",
+    ])
       body[key] = body[key]
         .split(",")
         .map((item) => item.trim())
@@ -2506,6 +2817,9 @@ function Preferences({ data, run, busy }) {
           </Field>
           <Field label="Lever slugs, comma-separated">
             <Input name="lever" value={value} set={set} />
+          </Field>
+          <Field label="Ashby slugs, comma-separated">
+            <Input name="ashby" value={value} set={set} />
           </Field>
         </div>
         <div className="inset muted">

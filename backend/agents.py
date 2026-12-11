@@ -74,11 +74,20 @@ def save_job(conn, job, config, match=None):
     company = conn.execute("SELECT id FROM companies WHERE name=?", (job["company"],)).fetchone()[0]
     score, eligibility, matched = match[:3] if match else (*assess(job, config), [])
     result = conn.execute("""
-        INSERT INTO jobs(company_id,title,url,location,kind,description,source,score,eligibility,created_at,resume_matches,work_mode)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(url) DO NOTHING RETURNING id
+        INSERT INTO jobs(company_id,title,url,location,kind,description,source,score,eligibility,created_at,resume_matches,work_mode,source_date,date_kind)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(url) DO NOTHING RETURNING id
     """, (company, job["title"], job["url"], job["location"], job["kind"], job["description"],
-          job["source"], score, eligibility, now(), json.dumps(matched), job.get("work_mode", "unknown"))).fetchone()
-    return result[0] if result else None
+          job["source"], score, eligibility, now(), json.dumps(matched), job.get("work_mode", "unknown"),
+          job.get("source_date", ""), job.get("date_kind", ""))).fetchone()
+    if result:
+        return result[0]
+    if job["source"] != "Manual":
+        conn.execute("""UPDATE jobs SET title=?,location=?,kind=?,description=?,score=?,eligibility=?,
+                      resume_matches=?,work_mode=?,source_date=?,date_kind=? WHERE url=? AND source != 'Manual'""",
+                     (job["title"], job["location"], job["kind"], job["description"], score, eligibility,
+                      json.dumps(matched), job.get("work_mode", "unknown"), job.get("source_date", ""),
+                      job.get("date_kind", ""), job["url"]))
+    return None
 
 
 def kind_for(title, employment=""):
@@ -95,6 +104,8 @@ def kind_for(title, employment=""):
 def discover(provider, board):
     if not re.fullmatch(r"[a-zA-Z0-9_-]{1,80}", board):
         raise ValueError("Invalid job board slug")
+    from .discovery import source_date
+
     if provider == "greenhouse":
         url = f"https://boards-api.greenhouse.io/v1/boards/{board}/jobs"
         response = httpx.get(url, params={"content": "true"}, timeout=15)
@@ -107,7 +118,22 @@ def discover(provider, board):
                    "kind": kind_for(title, " ".join(str(item.get("value") or "") for item in posting.get("metadata") or []
                                                      if str(item.get("name")).lower() in {"employment type", "job type", "commitment"})),
                    "description": clean_html(posting.get("content"))[:20000],
-                   "source": "Greenhouse"}
+                   "source": "Greenhouse", "source_date": source_date(posting.get("first_published") or posting.get("updated_at")),
+                   "date_kind": "posted" if posting.get("first_published") else "updated"}
+    elif provider == "ashby":
+        response = httpx.get(f"https://api.ashbyhq.com/posting-api/job-board/{board}", timeout=15)
+        response.raise_for_status()
+        for posting in response.json()["jobs"]:
+            if posting.get("isListed", True) is False:
+                continue
+            title = posting["title"]
+            yield {"company": board, "title": title, "url": posting["jobUrl"],
+                   "location": ", ".join(filter(None, [posting.get("location"),
+                       *(entry.get("location") for entry in (posting.get("secondaryLocations") or []))])),
+                   "kind": kind_for(title, (posting.get("employmentType") or "").replace("FullTime", "full-time").replace("PartTime", "part-time")),
+                   "work_mode": (posting.get("workplaceType") or ("remote" if posting.get("isRemote") else "unknown")).lower(),
+                   "description": (posting.get("descriptionPlain") or clean_html(posting.get("descriptionHtml")))[:20000],
+                   "source": "Ashby", "source_date": source_date(posting.get("publishedAt")), "date_kind": "posted"}
     else:
         response = httpx.get(f"https://api.lever.co/v0/postings/{board}", params={"mode": "json"}, timeout=15)
         response.raise_for_status()
@@ -122,7 +148,7 @@ def discover(provider, board):
                    "location": categories.get("location") or "", "kind": kind_for(title, categories.get("commitment") or ""),
                    "work_mode": (posting.get("workplaceType") or "unknown").lower(),
                    "description": ((posting.get("descriptionPlain") or clean_html(posting.get("description"))) + "\n" + detail)[:20000],
-                   "source": "Lever"}
+                   "source": "Lever", "source_date": source_date(posting.get("createdAt")), "date_kind": "listed"}
 
 
 

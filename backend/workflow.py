@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo
 
 import httpx
 
-from . import agents, discovery, gmail
+from . import agents, discovery, gmail, resume_review
 from .store import JOB_QUERY, PROFILE_SCOPE, active_profile, db, event, now, profile, put, rows, settings
 
 discovery_locks = defaultdict(Lock)
@@ -26,43 +26,46 @@ def valid_url(value):
         return False
 
 
-def prepare(job_id):
+def prepare(job_id, sources=(), resume_only=False):
     run = uuid.uuid4().hex
+
+    def progress(step, status, detail):
+        event(step, status, detail, run)
+
+    def load(conn):
+        row = conn.execute(JOB_QUERY + " WHERE j.id=?", (job_id,)).fetchone()
+        if not row:
+            raise ValueError("Opportunity not found.")
+        master, config = profile(conn), settings(conn)
+        if not master:
+            raise ValueError("Upload and verify your master resume first.")
+        if not resume_only and (config["mode"] == "manual" or config["agent"] == "stopped"):
+            raise ValueError("Enable semi-autonomous or autonomous mode and clear Emergency stop first.")
+        return dict(row), master, config
+
     try:
         with db() as conn:
-            current_profile = profile(conn)
-            current_job = conn.execute(JOB_QUERY + " WHERE j.id=?", (job_id,)).fetchone()
-            current_config = settings(conn)
-        chosen_line = ""
-        if current_profile and current_job:
-            event("Analyze Job Description", "analyzing",
-                  f"{current_job['title']} · {len(current_job['description'])} description characters.", run)
-        if (current_profile and current_job and current_config["mode"] != "manual"
-                and current_config["agent"] != "stopped" and current_job["verified"]
-                and current_job["policy"] == "email" and current_job["eligibility"] == "Eligible"):
-            chosen_line = agents.outreach_line(current_profile["text"], current_job["description"])
+            job, master, config = load(conn)
+        tailored, matches, review = resume_review.build(job, master, config, sources, progress)
+        draft_allowed = (not resume_only and job["policy"] == "email" and job["verified"]
+                         and job["recruiter_email"] and job["eligibility"] == "Eligible"
+                         and "pdf" in review["recommended_exports"])
+        chosen_line = agents.outreach_line(master["text"], job["description"]) if draft_allowed else ""
         with db(True) as conn:
-            config, master = settings(conn), profile(conn)
-            record = conn.execute(JOB_QUERY + " WHERE j.id=?", (job_id,)).fetchone()
-            if not record:
-                raise ValueError("Opportunity not found.")
-            job = dict(record)
-            if config["mode"] == "manual" or config["agent"] == "stopped":
-                raise ValueError("Enable semi-autonomous or autonomous mode and clear Emergency stop first.")
-            if not master:
-                raise ValueError("Upload and verify your master resume first.")
-            if conn.execute("SELECT 1 FROM emails WHERE job_id=? AND direction='out' AND state IN ('draft','queued','sending','uncertain','sent')", (job_id,)).fetchone():
+            current, latest_master, latest_config = load(conn)
+            tracked = ("title", "description", "url", "company", "policy", "verified", "recruiter_email", "eligibility")
+            if latest_master != master or latest_config != config or any(current[key] != job[key] for key in tracked):
+                raise ValueError("The posting or candidate profile changed during review. Request the resume again.")
+            if draft_allowed and conn.execute(
+                    """SELECT 1 FROM emails WHERE job_id=? AND direction='out'
+                       AND state IN ('draft','queued','sending','uncertain','sent')""", (job_id,)).fetchone():
                 raise ValueError("This opportunity already has an active outreach email.")
-            original = master["text"]
-            tailored, matches = agents.tailor(original, job["description"])
-            if not config["tailoring"]:
-                tailored = original
             resume_id = conn.execute("""
-                INSERT INTO resumes(job_id,original,tailored,matched,created_at) VALUES (?,?,?,?,?) RETURNING id
-            """, (job_id, original, tailored, json.dumps(matches), now())).fetchone()[0]
-            drafted = job["policy"] == "email" and job["verified"] and job["recruiter_email"] and job["eligibility"] == "Eligible"
-            if drafted:
-                subject, body, matches = agents.email_copy(job, config, tailored)
+                INSERT INTO resumes(job_id,original,tailored,matched,created_at,review)
+                VALUES (?,?,?,?,?,?) RETURNING id
+            """, (job_id, master["text"], tailored, json.dumps(matches), now(), json.dumps(review))).fetchone()[0]
+            if draft_allowed:
+                subject, body, _ = agents.email_copy(job, config, tailored)
                 if chosen_line and chosen_line in master["text"]:
                     body = body.replace("I’ve attached", f"One relevant item from my resume is “{chosen_line}”\n\nI’ve attached", 1)
                 queue_state = "queued" if config["mode"] == "autonomous" else "draft"
@@ -70,30 +73,22 @@ def prepare(job_id):
                                 VALUES (?,?,?,?,?,?,?,?,?)""",
                              (job_id, resume_id, job["recruiter_email"], subject, body, queue_state, now(),
                               now() if queue_state == "queued" else None, queue_state == "queued"))
-            if job["status"] in {"Discovered", "Resume Prepared", "Ready to Apply"}:
+            if job["status"] in {"Discovered", "Resume Prepared"}:
                 conn.execute("UPDATE jobs SET status=? WHERE id=?",
-                             ("Ready to Apply" if drafted else "Resume Prepared", job_id))
-        for step, state, detail in [
-            ("Check Job Eligibility", "complete" if job["eligibility"] == "Eligible" else "review", job["eligibility"]),
-            ("Check Duplicate Applications", "complete", f"No active outreach for opportunity {job_id}."),
-            ("Verify Recruiter Contact", "complete" if job["verified"] else "review", job["evidence"] or "No verified address."),
-            ("Company Application Policy", "complete", job["policy"]),
-            ("Analyze Job Description", "complete", job["title"]),
-            ("Match Master Resume", "complete", ", ".join(matches) or "No keyword matches."),
-            ("Generate Tailored Resume", "complete", f"Resume version {resume_id}"),
-            ("Validate Resume Claims", "complete", "Source lines preserved."),
-        ]:
-            event(step, state, detail, run)
-        if drafted:
-            event("Compose Outreach Email", "complete", subject, run)
-            event("Approval or Auto-Send Queue", "complete" if queue_state == "queued" else "review",
-                  "Queued within sending rules." if config["mode"] == "autonomous" else "Approval required.", run)
-        else:
-            event("Save ATS Application Link", "review", job["url"], run)
-        event("Update Dashboard", "complete", f"Prepared {job['title']}.", run)
-        return {"resume_id": resume_id, "drafted": bool(drafted)}
+                             ("Ready to Apply" if draft_allowed else "Resume Prepared", job_id))
+        progress("Analyze Job Description", "complete", job["title"])
+        progress("Generate Tailored Resume", "complete", f"Reviewed resume version {resume_id}")
+        progress("Validate Resume Claims", "complete", "Four review passes recorded.")
+        if draft_allowed:
+            progress("Compose Outreach Email", "complete", subject)
+            progress("Approval or Auto-Send Queue", "complete" if queue_state == "queued" else "review",
+                     "Queued within sending rules." if queue_state == "queued" else "Approval required.")
+        elif not resume_only:
+            progress("Save ATS Application Link", "review", job["url"])
+        progress("Update Dashboard", "complete", f"Reviewed {job['title']}.")
+        return {"resume_id": resume_id, "drafted": bool(draft_allowed)}
     except ValueError as exc:
-        event("Approval or Auto-Send Queue", "review", str(exc), run)
+        progress("Validate Resume Claims", "review", str(exc))
         raise
 
 
@@ -111,8 +106,8 @@ def scan(force=False):
             event("Match Master Resume", "review", "Upload and verify a master resume to start discovery.", run)
             return
         matcher = discovery.Matcher(config, discovery.signals(master))
-        if not (matcher.roles or matcher.resume["skills"]):
-            event("Match Master Resume", "review", "No search roles or skills found. Set target roles in Settings.", run)
+        if not matcher.roles:
+            event("Match Master Resume", "review", "Add target roles in Settings so discovery can find relevant jobs.", run)
             return
         event("Scheduled Agent Start", "processing", "Manual discovery" if force else "Scheduled discovery", run)
         event("Load User Preferences", "complete", f"{config['mode']} mode", run)
@@ -168,14 +163,6 @@ def scan(force=False):
         event("Check Job Eligibility", "complete", f"{len(eligible)} of {len(ids)} new roles match all configured preferences. Others remain available for review.", run)
         event("Save Matching Opportunities", "complete", f"{len(ids)} new roles saved.", run)
         event("Check Duplicate Applications", "complete", "Existing application URLs skipped.", run)
-        if config["mode"] != "manual":
-            for job_id in eligible:
-                if PROFILE_SCOPE.get() != active_profile():
-                    break
-                try:
-                    prepare(job_id)
-                except ValueError:
-                    continue
         event("Update Dashboard", "complete", f"{len(ids)} jobs added.", run)
     finally:
         discovery_lock.release()
@@ -254,7 +241,7 @@ def mail_tick(check_replies=False):
                 config = settings(conn)
                 if config["agent"] != "running" or config["mode"] == "manual" or not window(instant, config):
                     break
-                queued = rows(conn, """SELECT e.*,r.tailored,j.company_id,j.eligibility,c.policy,c.verified,c.email
+                queued = rows(conn, """SELECT e.*,r.tailored,r.review AS resume_review,j.company_id,j.eligibility,c.policy,c.verified,c.email
                                      FROM emails e JOIN resumes r ON r.id=e.resume_id JOIN jobs j ON e.job_id=j.id
                                      JOIN companies c ON j.company_id=c.id
                                      WHERE e.state='queued' AND e.scheduled_at<=? ORDER BY e.scheduled_at,e.id""", (now(),))

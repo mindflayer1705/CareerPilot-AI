@@ -21,7 +21,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
-from . import agents, discovery, gmail, job_fit, store, workflow
+from . import agents, discovery, gmail, job_fit, resume_review, store, workflow
 from .resume_import import MAX_RESUME_TEXT, MAX_UPLOAD_BYTES, ResumeImportError, extract_resume
 from .store import DEFAULTS, JOB_QUERY, ROOT, STATUSES, STEPS, db, event, init, now, profile, put, rows, settings
 
@@ -218,13 +218,17 @@ def state():
         last_discovery = conn.execute(
             "SELECT * FROM events WHERE step='Discover Opportunities' AND run_id != '' ORDER BY id DESC LIMIT 1"
         ).fetchone()
+        signals = discovery.signals(master)
+        matcher = discovery.Matcher(config, signals)
         for job in job_list:
             job["resume_matches"] = json.loads(job["resume_matches"])
-            job["experience_fit"] = job_fit.experience(job, config)
+            details = matcher.assess(job)[4]
+            job["job_fit"] = details
+            job["experience_fit"] = details["experience"]
             job["location_fit"] = job_fit.location(job, config)
         return {
             "settings": config, "profile": master, "statuses": STATUSES, "steps": STEPS,
-            "profile_id": store.PROFILE_SCOPE.get(), "people": store.people(), "resume_signals": discovery.signals(master),
+            "profile_id": store.PROFILE_SCOPE.get(), "people": store.people(), "resume_signals": signals,
             "adzuna": discovery.adzuna_enabled(),
             "last_discovery": dict(last_discovery) if last_discovery else None,
             "discovery_flow": rows(conn, """SELECT * FROM events WHERE run_id=? AND step IN ('Match Master Resume',
@@ -277,7 +281,7 @@ def update_settings(payload: dict, request: Request):
         if isinstance(value, str) and len(value) > 320:
             fail(f"Invalid setting {key}.")
     if any(not re.fullmatch(r"[a-zA-Z0-9_-]{1,80}", slug)
-           for key in ("greenhouse", "lever") for slug in payload.get(key, [])):
+           for key in ("greenhouse", "lever", "ashby") for slug in payload.get(key, [])):
         fail("Board slugs may contain letters, digits, hyphens and underscores.")
     if set(payload.get("types", [])) - {"internship", "full-time", "part-time"}:
         fail("Unknown opportunity type.")
@@ -326,8 +330,8 @@ def control(action: str, tasks: BackgroundTasks):
             if not master:
                 fail("Upload and verify a resume for this profile before running discovery.")
             signals = discovery.signals(master)
-            if not (signals["roles"] or signals["skills"] or config["roles"]):
-                fail("No search roles or recognized skills were found in the resume. Add target roles in Settings.")
+            if not (signals["roles"] or config["roles"]):
+                fail("Add target roles in Settings so discovery can use your resume evidence for the right jobs.")
             if not (discovery.board_sources(config) or discovery.adzuna_enabled()):
                 fail("Enable starter job boards or add a discovery source in Settings.")
             tasks.add_task(workflow.scan, True)
@@ -383,6 +387,27 @@ def update_job(job_id: int, job: JobUpdate):
             conn.execute("UPDATE jobs SET interview_notes=? WHERE id=?", (job.interview_notes, job_id))
     event("Update Dashboard", "complete", f"Opportunity {job_id}: {job.status}.")
     return {"updated": True}
+
+
+class ResearchSource(BaseModel):
+    url: str = Field(min_length=1, max_length=2000)
+    note: str = Field(default="", max_length=500)
+
+
+class ResumeRequest(BaseModel):
+    sources: list[ResearchSource] = Field(default_factory=list, max_length=4)
+
+
+@app.post("/api/jobs/{job_id}/specialized-resume")
+def specialized_resume(job_id: int, value: ResumeRequest):
+    sources = [source.model_dump() for source in value.sources]
+    if any(not workflow.valid_url(source["url"]) for source in sources):
+        fail("Research sources must be valid public HTTP or HTTPS links.")
+    try:
+        result = workflow.prepare(job_id, sources=sources, resume_only=True)
+    except ValueError as exc:
+        fail(str(exc))
+    return resume(result["resume_id"])
 
 
 @app.post("/api/jobs/{job_id}/prepare")
@@ -471,7 +496,9 @@ def resume(resume_id: int):
         result = conn.execute("SELECT * FROM resumes WHERE id=?", (resume_id,)).fetchone()
     if not result:
         fail("Resume not found.", 404)
-    return dict(result) | {"matched": json.loads(result["matched"])}
+    return {key: result[key] for key in result.keys() if key != "review"} | {
+        "matched": json.loads(result["matched"]), "review": json.loads(result["review"]),
+    }
 
 
 @app.get("/api/resumes/{resume_id}/{file_type}")
@@ -479,7 +506,13 @@ def export_resume(resume_id: int, file_type: str):
     media = {"pdf": "application/pdf", "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"}
     if file_type not in media:
         fail("Choose PDF or DOCX.", 404)
-    data = agents.resume_file(resume(resume_id)["tailored"], file_type)
+    version = resume(resume_id)
+    if version["review"]:
+        if file_type not in version["review"]["exports"]:
+            fail("This file did not pass the document text check.", 422)
+        data = resume_review.formatted_file(version["tailored"], file_type)
+    else:
+        data = agents.resume_file(version["tailored"], file_type)
     return StreamingResponse(io.BytesIO(data), media_type=media[file_type],
                              headers={"Content-Disposition": f"attachment; filename=resume-{resume_id}.{file_type}"})
 

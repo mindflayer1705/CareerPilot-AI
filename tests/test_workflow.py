@@ -25,6 +25,10 @@ class WorkflowTest(unittest.TestCase):
         self.client = TestClient(app)
         self.client.__enter__()
         self.addCleanup(self.client.__exit__, None, None, None)
+        research = patch("backend.resume_review.candidate_accounts", return_value=([], True))
+        research.start()
+        self.addCleanup(research.stop)
+
 
     def request(self, method, path, payload=None):
         response = self.client.request(method, "/api" + path, json=payload)
@@ -231,6 +235,61 @@ class WorkflowTest(unittest.TestCase):
         self.request("POST", "/settings", {"experience_months": 20, "locations": ["Chennai"]})
         jobs = {job["url"].rsplit("/", 1)[-1]: job for job in self.request("GET", "/state")["jobs"]}
         self.assertEqual(jobs["required"]["eligibility"], "Eligible")
+
+    def test_fresher_recommendations_use_projects_and_requirements(self):
+        self.request("PUT", "/profile", {"filename": "candidate.txt", "text":
+                     "Candidate Name\nEducation\nExpected graduation 2027\nProjects\n- Built Python and SQL reports.\nSkills\nCurrently learning AWS.\nNever used Tableau."})
+        self.request("POST", "/settings", {"experience_months": 0, "starter_boards": False, "greenhouse": ["test"],
+                                         "lever": ["test"], "ashby": ["test"], "roles": ["Python Developer"]})
+        cases = [
+            ("intern", "Junior Python Developer", "Requirements:\nPython and SQL.\n0–1 years of experience."),
+            ("senior", "Senior Python Developer", "You need 4+ years building Python services."),
+            ("unknown", "Python Developer", "Build Python reports and automate tasks."),
+            ("gap", "Python Developer Intern", "Required qualifications:\nPython, AWS and Tableau."),
+            ("noise", "HR Manager", "Exposure to Python is desirable."),
+        ]
+
+        def provider(name, board):
+            if name != "greenhouse":
+                return []
+            return [self.job(slug) | {"title": title, "description": text, "source": "Greenhouse",
+                     "source_date": "2026-12-09T10:00:00+00:00", "date_kind": "posted"} for slug, title, text in cases]
+
+        with patch("backend.agents.discover", side_effect=provider) as fetch:
+            self.request("POST", "/agent/discover")
+        self.assertEqual(fetch.call_count, 3)
+        state = self.request("GET", "/state")
+        jobs = {job["url"].rsplit("/", 1)[-1]: job for job in state["jobs"]}
+        self.assertEqual([key for key, item in jobs.items() if item["job_fit"]["recommended"]], ["intern"])
+        self.assertEqual(jobs["senior"]["experience_fit"]["minimum_months"], 48)
+        self.assertEqual(jobs["intern"]["date_kind"], "posted")
+        self.assertEqual(jobs["gap"]["job_fit"]["missing"], ["tableau"])
+        self.assertEqual(jobs["gap"]["job_fit"]["limited_evidence"], ["aws"])
+        self.assertFalse(state["resumes"])
+        self.assertFalse(state["emails"])
+
+    def test_requested_specialized_resume_checks_sources_and_both_formats(self):
+        master = self.master()
+        job_id = self.request("POST", "/jobs", self.job() | {
+            "company": "Google", "description": "Requirements:\nPython and SQL.\nUpload your resume in PDF format."
+        })["id"]
+        self.request("POST", "/settings", {"mode": "manual"})
+        indexed = {"title": "An interview account", "url": "https://example.org/interview",
+                   "kind": "Public candidate account", "note": "Use this practice example."}
+        with patch("backend.resume_review.public_search", return_value=([indexed], True)):
+            result = self.request("POST", f"/jobs/{job_id}/specialized-resume", {"sources": [
+                {"url": "https://example.org/candidate", "note": "Discuss project benchmarks."}]})
+        report = result["review"]
+        self.assertEqual(Counter(result["tailored"].splitlines()), Counter(master["text"].splitlines()))
+        self.assertEqual(len(report["checks"]), 4)
+        self.assertEqual(report["recommended_exports"], ["pdf"])
+        self.assertEqual(report["exports"], ["pdf", "docx"])
+        self.assertTrue(any(source["kind"] == "Official careers guidance" for source in report["sources"]))
+        self.assertIn(indexed, report["sources"])
+        self.assertNotIn("Discuss project benchmarks", result["tailored"])
+        self.assertTrue(self.client.get(f"/api/resumes/{result['id']}/pdf").content.startswith(b"%PDF"))
+        self.assertTrue(self.client.get(f"/api/resumes/{result['id']}/docx").content.startswith(b"PK"))
+        self.assertFalse(self.request("GET", "/state")["emails"])
 
     def test_reply_and_eligibility_rules(self):
         self.assertEqual(classify("Automatic reply", "Currently away"), "Awaiting response")

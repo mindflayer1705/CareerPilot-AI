@@ -17,7 +17,7 @@ DEFAULTS = {
     "experience": "", "experience_months": -1, "daily_limit": 5, "weekly_limit": 25,
     "cooldown_days": 45, "window_start": "09:30", "window_end": "16:30",
     "timezone": "Asia/Kolkata", "reply_minutes": 5, "discovery_minutes": 1440,
-    "tailoring": True, "mode": "semi", "agent": "paused", "greenhouse": [], "lever": [],
+    "tailoring": True, "mode": "semi", "agent": "paused", "greenhouse": [], "lever": [], "ashby": [],
     "starter_boards": True,
 }
 STATUSES = ["Discovered", "Resume Prepared", "Ready to Apply", "Application Sent",
@@ -152,6 +152,12 @@ def init():
             conn.execute("ALTER TABLE jobs ADD COLUMN resume_matches TEXT NOT NULL DEFAULT '[]'")
         if "work_mode" not in job_columns:
             conn.execute("ALTER TABLE jobs ADD COLUMN work_mode TEXT NOT NULL DEFAULT 'unknown'")
+        for column in ("source_date", "date_kind"):
+            if column not in job_columns:
+                conn.execute(f"ALTER TABLE jobs ADD COLUMN {column} TEXT NOT NULL DEFAULT ''")
+        resume_columns = {column["name"] for column in conn.execute("PRAGMA table_info(resumes)")}
+        if "review" not in resume_columns:
+            conn.execute("ALTER TABLE resumes ADD COLUMN review TEXT NOT NULL DEFAULT '{}'")
 
 
 def settings(conn):
@@ -183,6 +189,6 @@ def event(step, state, detail, run=""):
 
 
 JOB_QUERY = """SELECT j.*, c.name AS company, c.recruiter, c.email AS recruiter_email, c.policy,
-                      c.verified, c.evidence,
+                      c.verified, c.evidence, c.website AS company_website,
                       (SELECT MAX(r.id) FROM resumes r WHERE r.job_id=j.id) AS resume_id
                FROM jobs j JOIN companies c ON c.id=j.company_id"""
