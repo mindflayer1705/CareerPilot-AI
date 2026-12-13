@@ -282,7 +282,7 @@ def update_settings(payload: dict, request: Request):
         if isinstance(value, str) and len(value) > 320:
             fail(f"Invalid setting {key}.")
     if any(not re.fullmatch(r"[a-zA-Z0-9_-]{1,80}", slug)
-           for key in ("greenhouse", "lever", "ashby") for slug in payload.get(key, [])):
+           for key in ("greenhouse", "lever", "ashby", "smartrecruiters") for slug in payload.get(key, [])):
         fail("Board slugs may contain letters, digits, hyphens and underscores.")
     if set(payload.get("types", [])) - {"internship", "full-time", "part-time"}:
         fail("Unknown opportunity type.")

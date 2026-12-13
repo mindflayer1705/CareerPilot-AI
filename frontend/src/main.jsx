@@ -2750,9 +2750,15 @@ function Preferences({ data, run, busy }) {
   const [value, set] = useState(() => ({
     ...data.settings,
     ...Object.fromEntries(
-      ["roles", "locations", "types", "greenhouse", "lever", "ashby"].map(
-        (key) => [key, data.settings[key].join(", ")],
-      ),
+      [
+        "roles",
+        "locations",
+        "types",
+        "greenhouse",
+        "lever",
+        "ashby",
+        "smartrecruiters",
+      ].map((key) => [key, data.settings[key].join(", ")]),
     ),
   }));
   const numberFields = [
@@ -2777,6 +2783,7 @@ function Preferences({ data, run, busy }) {
       "greenhouse",
       "lever",
       "ashby",
+      "smartrecruiters",
     ])
       body[key] = body[key]
         .split(",")
@@ -2856,6 +2863,9 @@ function Preferences({ data, run, busy }) {
           </Field>
           <Field label="Ashby slugs, comma-separated">
             <Input name="ashby" value={value} set={set} />
+          </Field>
+          <Field label="SmartRecruiters board names, comma-separated">
+            <Input name="smartrecruiters" value={value} set={set} />
           </Field>
         </div>
         <div className="inset muted">

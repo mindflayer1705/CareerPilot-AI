@@ -17,7 +17,7 @@ DEFAULTS = {
     "experience": "", "experience_months": -1, "daily_limit": 5, "weekly_limit": 25,
     "cooldown_days": 45, "window_start": "09:30", "window_end": "16:30",
     "timezone": "Asia/Kolkata", "reply_minutes": 5, "discovery_minutes": 1440,
-    "tailoring": True, "mode": "semi", "agent": "paused", "greenhouse": [], "lever": [], "ashby": [],
+    "tailoring": True, "mode": "semi", "agent": "paused", "greenhouse": [], "lever": [], "ashby": [], "smartrecruiters": [],
     "starter_boards": True,
 }
 STATUSES = ["Discovered", "Resume Prepared", "Ready to Apply", "Application Sent",

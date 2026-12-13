@@ -258,6 +258,45 @@ class WorkflowTest(unittest.TestCase):
         jobs = {job["url"].rsplit("/", 1)[-1]: job for job in self.request("GET", "/state")["jobs"]}
         self.assertEqual(jobs["required"]["eligibility"], "Eligible")
 
+    def test_discovery_expands_to_multiple_markets_and_public_sources(self):
+        from backend import discovery
+        from backend.store import DEFAULTS
+        import httpx
+
+        resume = {"text": "Candidate Name\nProjects\n- Built Python and SQL reports."}
+        matcher = discovery.Matcher(DEFAULTS | {"roles": ["Python Developer"], "locations": ["Chennai"]},
+                                    discovery.signals(resume))
+        with patch.dict("os.environ", {"ADZUNA_APP_ID": "test", "ADZUNA_APP_KEY": "test",
+                                       "ADZUNA_COUNTRIES": "in,gb,us,invalid,gb"}):
+            self.assertEqual(discovery.adzuna_queries(matcher),
+                             [("Python Developer", "Chennai", "in"), ("Python Developer", "", "gb"),
+                              ("Python Developer", "", "us")])
+
+        def fetch(url, params=None):
+            request = httpx.Request("GET", url)
+            if params is not None:
+                country = params.get("country", "gb")
+                return httpx.Response(200, request=request, json={"content": [{
+                    "id": country, "name": "Python Developer Intern", "location": {"country": country},
+                    "releasedDate": "2026-12-10T10:00:00Z"
+                }]})
+            country = url.rsplit("/", 1)[-1]
+            return httpx.Response(200, request=request, json={
+                "id": country, "name": "Python Developer Intern", "active": True, "company": {"name": "Test Company"},
+                "postingUrl": "https://example.org/opportunity/" + country,
+                "location": {"country": country, "city": "Chennai" if country == "in" else "London"},
+                "experienceLevel": {"label": "Entry Level"}, "typeOfEmployment": {"label": "Full-time"},
+                "jobAd": {"sections": {"qualifications": {"text": "<p>Python and SQL.</p>"}}},
+                "releasedDate": "2026-12-10T10:00:00Z",
+            })
+
+        with patch("backend.discovery.httpx.Client") as mocked:
+            mocked.return_value.__enter__.return_value.get.side_effect = fetch
+            postings = list(discovery.smartrecruiters("test", matcher))
+        self.assertEqual({job["location"] for job in postings}, {"Chennai, India", "London, United Kingdom"})
+        self.assertTrue(all(job["date_kind"] == "posted" and job["source"] == "SmartRecruiters" for job in postings))
+        self.assertTrue(all(matcher.assess(job)[4]["required"] == ["python", "sql"] for job in postings))
+
     def test_fresher_recommendations_use_projects_and_requirements(self):
         self.request("PUT", "/profile", {"filename": "candidate.txt", "text":
                      "Candidate Name\nEducation\nExpected graduation 2027\nProjects\n- Built Python and SQL reports.\nSkills\nCurrently learning AWS.\nNever used Tableau."})

@@ -1,6 +1,7 @@
 import json
 import os
 import re
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
@@ -11,9 +12,11 @@ from . import agents, job_fit
 from .store import rows
 
 STARTER_BOARDS = {
-    "greenhouse": ("stripe", "inmobi", "zscaler", "twilio", "databricks", "airbnb"),
-    "lever": ("mindtickle",),
-    "ashby": ("ramp", "notion"),
+    "greenhouse": ("stripe", "inmobi", "zscaler", "twilio", "databricks", "airbnb",
+                   "mongodb", "gitlab", "elastic", "rubrik", "figma"),
+    "lever": ("mindtickle", "outreach"),
+    "ashby": ("ramp", "notion", "perplexity", "elevenlabs"),
+    "smartrecruiters": ("BoschGroup", "NielsenIQ", "Eurofins"),
 }
 
 # Role families pair public search terms with skills that can be found in resume text.
@@ -205,6 +208,9 @@ class Matcher:
                 config["experience"] = "Fresher"
         return config
 
+    def title_fit(self, title):
+        return agents.role_match(title, self.roles)
+
     def assess(self, job):
         title = job["title"]
         config = self.effective_config
@@ -215,7 +221,7 @@ class Matcher:
         applied = [skill for skill in matches if EVIDENCE_LEVELS[evidence[skill]["level"]] >= 2]
         missing = sorted(set(needed["required"]) - evidence.keys())
         undersupported = sorted(set(needed["required"]) & evidence.keys() - set(applied))
-        role_fit = max(agents.role_match(title, self.config["roles"]), agents.role_match(title, self.resume["roles"]))
+        role_fit = self.title_fit(title)
         relevant = role_fit >= .65
         eligibility_experience = job_fit.experience(job, config)
         early_profile = config["experience_months"] == 0 or bool(job_fit.EARLY_CAREER.search(config["experience"]))
@@ -260,6 +266,76 @@ def board_sources(config):
             for board in dict.fromkeys([*config[provider], *(STARTER_BOARDS[provider] if config["starter_boards"] else ())])]
 
 
+def smartrecruiters(board, matcher):
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,80}", board):
+        raise ValueError("Invalid SmartRecruiters board slug")
+    url = f"https://api.smartrecruiters.com/v1/companies/{board}/postings"
+    terms = list(dict.fromkeys(re.sub(r"\b(?:internship|intern|junior|entry level|graduate)\b", "", role, flags=re.I).strip()
+                              for role in matcher.roles))
+    terms = [term for term in terms if term][:4]
+    if not terms:
+        return
+
+    with httpx.Client(timeout=10) as client:
+        def request(params):
+            response = client.get(url, params=params)
+            response.raise_for_status()
+            return response.json()["content"]
+
+        independent = [{"q": term, "limit": 100} | ({"country": "in"} if india else {})
+                       for term in terms for india in (True, False)]
+        samples = {"india": {}, "overseas": {}}
+        with ThreadPoolExecutor(max_workers=4) as queries:
+            for listings in queries.map(request, independent):
+                for item in listings:
+                    posting_id = str(item.get("id", ""))
+                    country = (item.get("location") or {}).get("country", "").lower()
+                    if re.fullmatch(r"[a-zA-Z0-9-]{1,80}", posting_id) and country and matcher.title_fit(item["name"]) >= .65:
+                        samples["india" if country == "in" else "overseas"][posting_id] = item
+
+            def detail(item):
+                response = client.get(f"{url}/{item['id']}")
+                if response.status_code in {404, 410}:
+                    return None
+                response.raise_for_status()
+                post = response.json()
+                if post.get("active") is False:
+                    return None
+                country_code = (post.get("location") or {}).get("country", "").upper()
+                country = pycountry.countries.get(alpha_2=country_code)
+                place = post.get("location") or {}
+                sections = (post.get("jobAd") or {}).get("sections") or {}
+                section_names = (("jobDescription", "Responsibilities"), ("qualifications", "Qualifications"),
+                                 ("additionalInformation", "Additional information"))
+                description = "\n".join(
+                    f"{label}:\n{text}" for key, label in section_names
+                    if (text := agents.clean_html((sections.get(key) or {}).get("text")))
+                )
+                level = (post.get("experienceLevel") or {}).get("label", "")
+                if re.search(r"entry|internship|graduate", level, re.I):
+                    description = "Entry-level role (employer listing metadata).\n" + description
+                return {
+                    "company": (post.get("company") or {}).get("name") or board, "title": post["name"],
+                    "url": post.get("postingUrl") or post.get("applyUrl") or "",
+                    "location": ", ".join(filter(None, (place.get("city"), place.get("region"), country.name if country else country_code))),
+                    "kind": agents.kind_for(post["name"], (post.get("typeOfEmployment") or {}).get("label", "")),
+                    "work_mode": "remote" if place.get("remote") else "unknown",
+                    "description": description[:20000], "source": "SmartRecruiters",
+                    "source_date": source_date(post.get("releasedDate")), "date_kind": "posted",
+                }
+
+            # Keep each search balanced so a large domestic or overseas board cannot consume the detail budget.
+            shortlist = [item for group in samples.values()
+                         for item in sorted(group.values(), key=lambda row: source_date(row.get("releasedDate")), reverse=True)[:16]]
+            for posting in queries.map(detail, shortlist):
+                if posting:
+                    yield posting
+
+
+ADZUNA_COUNTRY_CODES = {"at", "au", "be", "br", "ca", "ch", "de", "es", "fr", "gb", "in", "it",
+                        "mx", "nl", "nz", "pl", "sg", "us", "za"}
+
+
 def adzuna_enabled():
     return bool(os.getenv("ADZUNA_APP_ID") and os.getenv("ADZUNA_APP_KEY"))
 
@@ -267,15 +343,16 @@ def adzuna_enabled():
 def adzuna_queries(matcher):
     if not adzuna_enabled():
         return []
-    roles = matcher.roles
+    markets = os.getenv("ADZUNA_COUNTRIES") or os.getenv("ADZUNA_COUNTRY", "in")
+    countries = list(dict.fromkeys(code.strip().lower() for code in markets.split(",")))
+    countries = [code for code in countries if code in ADZUNA_COUNTRY_CODES]
     locations = matcher.config["locations"][:3] or [""]
-    return [(role, location) for role in roles[:4] for location in locations]
+    return [(role, location, country) for country in countries[:6] for role in matcher.roles[:4]
+            for location in (locations if country == "in" else [""])]
 
 
-def adzuna(role, location):
-    country = os.getenv("ADZUNA_COUNTRY", "in").lower()
-    if country not in {"at", "au", "be", "br", "ca", "ch", "de", "es", "fr", "gb", "in", "it",
-                       "mx", "nl", "nz", "pl", "sg", "us", "za"}:
+def adzuna(role, location, country="in"):
+    if country not in ADZUNA_COUNTRY_CODES:
         raise ValueError("Unsupported Adzuna country.")
     country_name = pycountry.countries.get(alpha_2=country.upper()).name
     params = {"app_id": os.environ["ADZUNA_APP_ID"], "app_key": os.environ["ADZUNA_APP_KEY"],

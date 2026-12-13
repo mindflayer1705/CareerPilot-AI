@@ -113,10 +113,15 @@ def scan(force=False):
         event("Load User Preferences", "complete", f"{config['mode']} mode", run)
         event("Match Master Resume", "complete", ", ".join(matcher.resume["roles"] or matcher.resume["skills"])
               or "Searching with the profile’s configured target roles.", run)
-        sources = [(f"{provider}/{board}", agents.discover, (provider, board))
-                   for provider, board in discovery.board_sources(config)]
-        sources.extend((f"Adzuna · {role} · {location or 'Any location'}", discovery.adzuna, (role, location))
-                       for role, location in discovery.adzuna_queries(matcher))
+        sources = []
+        for provider, board in discovery.board_sources(config):
+            if provider == "smartrecruiters":
+                sources.append((f"{provider}/{board}", discovery.smartrecruiters, (board, matcher)))
+            else:
+                sources.append((f"{provider}/{board}", agents.discover, (provider, board)))
+        sources.extend((f"Adzuna · {country.upper()} · {role} · {location or 'Any location'}",
+                        discovery.adzuna, (role, location, country))
+                       for role, location, country in discovery.adzuna_queries(matcher))
         event("Discover Opportunities", "processing", f"Searching {len(sources)} job sources and queries.", run)
         found, failures, postings = [], 0, {}
 
