@@ -1072,6 +1072,17 @@ function postingDate(job) {
   };
 }
 
+function trainingLabel(training) {
+  if (training.path === "employee") {
+    return training.training ? "Employee role with training" : "Employee role stated";
+  }
+  if (training.path === "conditional") return "Possible full-time conversion";
+  if (training.placement === "apprenticeship") return "Apprenticeship";
+  if (training.placement === "trainee") return "Trainee role";
+  if (training.training) return "Training or mentorship listed";
+  return "";
+}
+
 function JobRequirements({ job }) {
   const fit = job.job_fit;
   return (
@@ -1080,6 +1091,12 @@ function JobRequirements({ job }) {
       <p>
         {postingDate(job).label} · {fit.career_level}
       </p>
+      {trainingLabel(fit.training) && (
+        <p><strong>Training and hiring:</strong> {trainingLabel(fit.training)}</p>
+      )}
+      {[...new Set([fit.training.training_quote, fit.training.beginner_quote, fit.training.employment_quote])].filter(Boolean).map((quote) => (
+        <p key={quote}>Posting: “{quote}”</p>
+      ))}
       {fit.match_reason && (
         <p>
           <strong>Why this role fits:</strong> {fit.match_reason}
@@ -1216,6 +1233,10 @@ function JobTable({ jobs, select, showFit = false }) {
                   <small>
                     {job.job_fit.conditions[0] || job.job_fit.career_level}
                   </small>
+                  {trainingLabel(job.job_fit.training) && (
+                    <small>{trainingLabel(job.job_fit.training)}</small>
+                  )}
+                  {job.job_fit.training.beginner_quote && <small>Beginner training stated</small>}
                 </td>
               )}
               <td>
@@ -1292,6 +1313,44 @@ function JobForm({ run, close, busy }) {
   );
 }
 
+function JobPortalLinks({ includeOverseas, targetRole, opportunityPath }) {
+  const focus = opportunityPath === "internship" ? "internship" : "graduate trainee";
+  const role = targetRole?.replace(/\b(?:internship|intern|junior|entry level|trainee)\b/gi, "").trim();
+  const query = [role, focus].filter(Boolean).join(" ");
+  const linkedin = new URL("https://www.linkedin.com/jobs/search/");
+  linkedin.searchParams.set("keywords", query);
+  if (!includeOverseas) linkedin.searchParams.set("location", "India");
+  linkedin.searchParams.set("f_E", "1,2");
+  const indeed = new URL("https://in.indeed.com/jobs");
+  indeed.searchParams.set("q", query);
+  const links = [[includeOverseas ? "LinkedIn · global search" : "LinkedIn", linkedin.href]];
+  if (!includeOverseas) {
+    links.push(
+      ["Naukri", focus === "internship" ? "https://www.naukri.com/internship-jobs" : "https://www.naukri.com/graduate-engineer-trainee-jobs"],
+      ["Indeed India", indeed.href],
+      ["Internshala", "https://internshala.com/internships/"],
+      ["AICTE Internships", "https://internship.aicte-india.org/"],
+      ["NATS Apprenticeships", "https://nats.education.gov.in/"],
+    );
+  }
+  return (
+    <details className="inset">
+      <summary>Search LinkedIn and other job portals</summary>
+      <div className="fit-section">
+        <p>These searches open on the job portal. Use Add opportunity to save a posting and check it against your resume.</p>
+        {includeOverseas && <p>Pick a country on LinkedIn to narrow the global search.</p>}
+        <div className="portal-links">
+          {links.map(([label, href]) => (
+            <a key={label} href={href} target="_blank" rel="noopener noreferrer">
+              {label} <ArrowUpRight size={14} aria-hidden="true" />
+            </a>
+          ))}
+        </div>
+      </div>
+    </details>
+  );
+}
+
 function Finder({ data, run, busy, modal, setModal, action, nav }) {
   const [search, setSearch] = useState("");
   const [includeOverseas, setIncludeOverseas] = useState(false);
@@ -1310,6 +1369,7 @@ function Finder({ data, run, busy, modal, setModal, action, nav }) {
   const [location, setLocation] = useState("");
   const [arrangement, setArrangement] = useState("");
   const [experienceYears, setExperienceYears] = useState("");
+  const [opportunityPath, setOpportunityPath] = useState("");
   const experienceMonths =
     experienceYears === "" ? null : Number(experienceYears) * 12;
   const normalizeLocation = (value) =>
@@ -1321,8 +1381,9 @@ function Finder({ data, run, busy, modal, setModal, action, nav }) {
   const lastDiscovery = data.last_discovery;
   const looking = data.discovery_running;
   const jobs = regionJobs
-    .filter(
-      (job) =>
+    .filter((job) => {
+      const training = job.job_fit.training;
+      return (
         (view === "all" ||
           (view === "recommended"
             ? job.job_fit.recommended
@@ -1333,14 +1394,21 @@ function Finder({ data, run, busy, modal, setModal, action, nav }) {
             normalizeLocation(location),
           )) &&
         (!arrangement || job.location_fit.mode === arrangement) &&
+        (!opportunityPath ||
+          (opportunityPath === "employee" && training.path === "employee" && training.training) ||
+          (opportunityPath === "beginner" && training.beginner_quote) ||
+          (opportunityPath === "conditional" && training.path === "conditional") ||
+          (opportunityPath === "trainee" && ["trainee", "apprenticeship"].includes(training.placement)) ||
+          (opportunityPath === "internship" && job.kind === "internship")) &&
         (experienceMonths === null ||
           (job.experience_fit.minimum_months !== null &&
             job.experience_fit.minimum_months <= experienceMonths)) &&
         [job.title, job.location, job.company, job.kind]
           .join(" ")
           .toLowerCase()
-          .includes(search.toLowerCase()),
-    )
+          .includes(search.toLowerCase())
+      );
+    })
     .sort(
       (a, b) =>
         Number(b.job_fit.recommended) - Number(a.job_fit.recommended) ||
@@ -1411,6 +1479,11 @@ function Finder({ data, run, busy, modal, setModal, action, nav }) {
             {lastDiscovery.detail}
           </div>
         )}
+        <JobPortalLinks
+          includeOverseas={includeOverseas}
+          targetRole={data.resume_signals.roles[0] || data.settings.roles[0]}
+          opportunityPath={opportunityPath}
+        />
       </Panel>
       <div className="finder-flow">
         <DiscoveryFlow data={data} nav={nav} />
@@ -1491,6 +1564,16 @@ function Finder({ data, run, busy, modal, setModal, action, nav }) {
             <small id="opportunity-experience-help">
               Shows jobs with a stated minimum at or below this number.
             </small>
+          </Field>
+          <Field label="Training and hiring path">
+            <select value={opportunityPath} onChange={(event) => setOpportunityPath(event.target.value)}>
+              <option value="">Any path</option>
+              <option value="employee">Employee role with training</option>
+              <option value="beginner">Beginner training</option>
+              <option value="conditional">Possible full-time conversion</option>
+              <option value="trainee">Trainee or apprenticeship</option>
+              <option value="internship">Internship</option>
+            </select>
           </Field>
         </div>
         <div className="filter-preferences">

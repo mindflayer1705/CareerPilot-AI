@@ -7,7 +7,7 @@ from unittest.mock import Mock, patch
 
 from fastapi.testclient import TestClient
 
-from backend import gmail, store, workflow
+from backend import discovery, gmail, job_fit, store, workflow
 from backend.agents import assess, classify, tailor
 from backend.main import app
 
@@ -56,6 +56,31 @@ class WorkflowTest(unittest.TestCase):
             "name": company["name"], "recruiter": "Hiring Team", "email": "jobs@example.org",
             "evidence": "https://example.org/careers", "verified": True, "policy": "email",
         })
+
+    def test_generic_training_programs_need_resume_evidence_and_keep_eligibility_checks(self):
+        config = store.DEFAULTS | {"roles": ["Python Developer"], "experience_months": 0}
+        resume = discovery.signals({"text": "Projects\n- Built and shipped a Python and FastAPI service."})
+        matcher = discovery.Matcher(config, resume)
+        job = self.job() | {"title": "Graduate Engineer Trainee", "source": "Greenhouse"}
+        self.assertTrue(matcher.can_screen(job["title"]))
+        self.assertFalse(matcher.measure(job)[3])
+        match = matcher.assess(job | {"description": "Build applications with Python and FastAPI. Minimum 2 years of experience."})
+        self.assertTrue(match[3])
+        self.assertFalse(match[4]["recommended"])
+
+    def test_training_path_requires_explicit_employment_evidence(self):
+        from_posting = job_fit.training_path
+        self.assertEqual(from_posting("Graduate Engineer Trainee", "unknown", "Paid training is provided.")["path"], "unstated")
+        employee = from_posting("Graduate Engineer Trainee", "full-time", "Structured training. You are an employee from day one.")
+        self.assertTrue(employee["training"])
+        self.assertEqual(employee["path"], "employee")
+        intern = from_posting("Data Science Intern", "internship", "Mentor-led sessions. On successful conversion to a permanent employee, pay increases.")
+        self.assertTrue(intern["training"])
+        self.assertEqual(intern["path"], "conditional")
+        beginner = from_posting("AI Intern", "internship", "Mentor-led sessions. Prior AI or programming knowledge is helpful but not required.")
+        self.assertTrue(beginner["beginner_quote"])
+        self.assertFalse(from_posting("Junior Developer", "full-time", "No prior work experience is required.")["beginner_quote"])
+        self.assertEqual(from_posting("AI Intern", "internship", "We do not offer a full-time offer or PPO.")["path"], "unstated")
 
     def test_resume_imports_native_and_scanned_pdf_pages(self):
         import pymupdf as fitz

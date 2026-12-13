@@ -41,6 +41,12 @@ Use a single backend process. Its scheduler runs while your computer and the app
 7. In **Email Centre**, review the draft, optionally edit the subject and message, then approve it. You can choose a send time or leave it blank to queue for the next permitted window. The agent must be running and Gmail connected for delivery.
 8. Use **Application Tracker** to move cards, record manual applications, schedule interviews and export XLSX. **Interview Centre** lists invitations and saved dates. Check original replies in **Email Centre** if the classification needs correction.
 
+## Fresher training and hiring
+
+In **Opportunity Finder**, use **Training and hiring path** to see employee roles with documented training, beginner training, trainee and apprenticeship programs, internships, or postings that mention possible full-time conversion. Open a posting to see the matching wording. A trainee title or training language alone does not establish employee status. CareerPilot expands early-career searches on SmartRecruiters and checks general engineering trainee programs for at least two skills backed by resume projects or work.
+
+Open **Search LinkedIn and other job portals** to run a direct search on LinkedIn, Naukri, Indeed India, Internshala, AICTE, or NATS. Use **Add opportunity** to save a listing and its description for fit analysis. These links open the external sites and do not automatically import results.
+
 ## Specialized resumes
 
 Open a job in Opportunity Finder and choose **Request specialized resume**. Discovery saves listings without generating resumes. A specialized request researches the posting and available employer guidance, prepares a single-column draft from verified facts, and checks four areas before export: source facts, role evidence, format and layout, and readable text in PDF and DOCX. An interview preparation brief and the research links stay with the version in Resume Studio.

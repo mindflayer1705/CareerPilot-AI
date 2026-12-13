@@ -181,6 +181,68 @@ def opportunity_region(job):
     return "overseas" if overseas else "unknown"
 
 
+PLACEMENT_TITLE = re.compile(r"\b(?:trainee|apprentic(?:e|es|eship))\b", re.I)
+TRAINING = re.compile(
+    r"\b(?:(?:structured|formal|paid|hands[- ]on|on[- ]the[- ]job) training|training (?:is |will be )?provided|"
+    r"(?:receive|undergo|complete) (?:a |our )?training|mentorship (?:program|provided)|"
+    r"(?:you will|you'll) (?:be trained|receive mentorship)|mentor[- ]led (?:sessions|training)|"
+    r"train(?:ed|ing)? (?:you )?from scratch)\b", re.I,
+)
+BEGINNER_TRAINING = re.compile(
+    r"\b(?:train(?:ed|ing)? (?:you )?from scratch|no (?:prior |previous )?(?:work |professional )?experience (?:is )?required|"
+    r"prior (?:ai or programming|programming|technical) (?:knowledge|experience) is helpful but not required)\b", re.I,
+)
+EMPLOYEE = re.compile(
+    r"\b(?:employee from day (?:one|1)|(?:hired|employed) (?:as (?:a |an )?)?(?:full[- ]time|permanent|regular) "
+    r"employee(?:s)? (?:from|on) (?:day (?:one|1)|joining)|(?:a |this is a )permanent (?:position|role))\b", re.I,
+)
+CONVERSION = re.compile(
+    r"\b(?:pre[- ]placement offer|ppo|job offer (?:post|after) (?:the )?internship|"
+    r"(?:full[- ]time|permanent) (?:job |employment )?(?:offer|conversion)\b|"
+    r"(?:convert(?:ed)?|conversion|transition|absorption)\s+(?:into|to|as)\s+(?:a |an )?(?:full[- ]time|permanent)|"
+    r"(?:full[- ]time (?:employment|role|position)|permanent employment) (?:upon|after) (?:successful )?completion)\b", re.I,
+)
+NEGATIVE_PATH = re.compile(
+    r"\b(?:no|without) (?:\w+ ){0,4}(?:ppo|offer|conversion|hiring|employment)\b|"
+    r"\b(?:do not|does not|will not|cannot|won't) (?:provide|include|offer|lead to|convert)\b|"
+    r"\b(?:not eligible for|not offered|not available)\b", re.I,
+)
+
+
+@lru_cache(maxsize=1024)
+def training_path(title, kind, description):
+    placement = "apprenticeship" if re.search(r"\bapprentic(?:e|es|eship)\b", title, re.I) else (
+        "trainee" if PLACEMENT_TITLE.search(title) else "internship" if kind == "internship" else ""
+    )
+    training = beginner = employee = conversion = ""
+    for sentence in re.split(r"\n+|(?<=[.!?;])\s+", description):
+        sentence = sentence.strip()
+        if not sentence:
+            continue
+        if TRAINING.search(sentence) and not re.search(r"\b(?:no|without) (?:\w+ ){0,3}training\b", sentence, re.I):
+            training = training or sentence
+        if BEGINNER_TRAINING.search(sentence):
+            beginner = beginner or sentence
+        if not NEGATIVE_PATH.search(sentence):
+            if EMPLOYEE.search(sentence) and not re.search(r"\b(?:after|upon|following)\b", sentence, re.I):
+                employee = employee or sentence
+            if CONVERSION.search(sentence):
+                conversion = conversion or sentence
+    if placement in {"apprenticeship", "internship"}:
+        employee = ""
+    if employee:
+        path = "employee"
+    elif conversion:
+        path = "conditional"
+    else:
+        path = "unstated"
+    return {
+        "placement": placement, "path": path, "training": bool(training),
+        "training_quote": training[:350], "employment_quote": (employee or conversion)[:350],
+        "beginner_quote": beginner[:350] if training else "",
+    }
+
+
 def work_mode(job):
     mode = {"on-site": "onsite", "on_site": "onsite"}.get(job.get("work_mode"), job.get("work_mode"))
     if mode in WORK_MODES and mode != "unknown":

@@ -137,6 +137,10 @@ LEARNING = re.compile(r"\b(?:currently learning|learning to use|beginner in|basi
 NEGATIVE = re.compile(r"\b(?:no (?:prior )?experience (?:with|in)|never used|unfamiliar with|no knowledge of|do not know)\b", re.I)
 APPLIED = re.compile(r"\b(?:built|created|implemented|analyzed|developed|trained|designed|automated|deployed|engineered|project|portfolio|used)\b", re.I)
 EARLY_SIGNAL = re.compile(r"\b(?:entry[- ]level|freshers?|junior|intern(?:ship)?|graduate trainee|trainee|apprentice|new grad(?:uate)?|early careers?|student|recent graduates?)\b", re.I)
+GENERAL_PROGRAM = re.compile(
+    r"^(?:(?:graduate|engineering|engineer|technical|technology|it)\s+){1,3}(?:trainee|apprentice)"
+    r"(?:\s*[-–:,(].*|\s*)$|^(?:trainee|apprentice)\s*[-–:]\s*(?:it|technology|engineering)$", re.I,
+)
 BENEFIT = re.compile(r"^(?:about (?:us|the company)|benefits|perks|our culture|what we offer|equal opportunity)$", re.I)
 
 
@@ -309,6 +313,14 @@ class Matcher:
     def title_fit(self, title):
         return self.role_alignment(title)[0]
 
+    @cached_property
+    def early_profile(self):
+        config = self.effective_config
+        return config["experience_months"] == 0 or bool(job_fit.EARLY_CAREER.search(config["experience"]))
+
+    def can_screen(self, title):
+        return self.title_fit(title) >= .65 or (self.early_profile and bool(GENERAL_PROGRAM.search(title)))
+
     def assess(self, job):
         title = job["title"]
         config = self.effective_config
@@ -320,9 +332,15 @@ class Matcher:
         missing = sorted(set(needed["required"]) - evidence.keys())
         undersupported = sorted(set(needed["required"]) & evidence.keys() - set(applied))
         role_fit, match_reason = self.role_alignment(title, words)
+        if role_fit < .65 and self.early_profile and GENERAL_PROGRAM.search(title):
+            for role in sorted(set().union(*self.role_families.values())):
+                overlap = words & set(ROLE_SKILLS[role]) & evidence.keys()
+                used = sorted(skill for skill in overlap if evidence[skill]["level"] in {"project", "work"})
+                if len(used) >= 2:
+                    role_fit, match_reason = .67, f"Training program with evidence in {', '.join(used[:3])}"
+                    break
         relevant = role_fit >= .65
         eligibility_experience = job_fit.experience(job, config)
-        early_profile = config["experience_months"] == 0 or bool(job_fit.EARLY_CAREER.search(config["experience"]))
         early_role = bool(EARLY_SIGNAL.search(title) or re.search(r"\b(?:engineer|developer|analyst) i\b|\bassociate (?:software engineer|developer|analyst)\b", title, re.I) or (
             job["kind"] == "internship" or eligibility_experience["minimum_months"] == 0
             or re.search(r"\b(?:freshers? welcome|new graduates?|recent graduates?|no experience required|entry[- ]level role)\b",
@@ -333,7 +351,7 @@ class Matcher:
         if required_degree and (not candidate_degrees or
                 max(DEGREE_LEVEL[degree] for degree in candidate_degrees) < DEGREE_LEVEL[required_degree]):
             reasons.append(f"Posting asks for a {required_degree} degree or program")
-        if early_profile and not early_role and job["source"] != "Manual":
+        if self.early_profile and not early_role and job["source"] != "Manual":
             reasons.append("Entry-level hiring is not stated")
         if missing and self.resume["skills"]:
             reasons.append("Required skills not evidenced in the resume")
@@ -351,6 +369,7 @@ class Matcher:
                             "evidence": [{"skill": skill, **evidence[skill]} for skill in matches[:12]],
                             "career_level": "Early career" if early_role else "Level unspecified",
                             "experience": eligibility_experience, "match_reason": match_reason, "required_degree": required_degree,
+                            "training": job_fit.training_path(title, job["kind"], job["description"]),
                             "recommended": relevant and eligibility == "Eligible"}
         if eligibility_experience["senior_title"] or (eligibility_experience["minimum_months"] or 0) >= 24:
             details["career_level"] = "Experienced"
@@ -378,6 +397,8 @@ def smartrecruiters(board, matcher):
     terms = list(dict.fromkeys(re.sub(r"\b(?:internship|intern|junior|entry level|graduate)\b", "", role, flags=re.I).strip()
                               for role in matcher.roles))
     terms = [term for term in terms if term][:4]
+    if matcher.early_profile and terms:
+        terms = list(dict.fromkeys([*terms, "graduate trainee", "apprentice", "intern"]))
     if not terms:
         return
 
@@ -395,7 +416,7 @@ def smartrecruiters(board, matcher):
                 for item in listings:
                     posting_id = str(item.get("id", ""))
                     country = (item.get("location") or {}).get("country", "").lower()
-                    if re.fullmatch(r"[a-zA-Z0-9-]{1,80}", posting_id) and country and matcher.title_fit(item["name"]) >= .65:
+                    if re.fullmatch(r"[a-zA-Z0-9-]{1,80}", posting_id) and country and matcher.can_screen(item["name"]):
                         samples["india" if country == "in" else "overseas"][posting_id] = item
 
             def detail(item):
@@ -430,13 +451,12 @@ def smartrecruiters(board, matcher):
                 }
 
             # Keep each search balanced so a large domestic or overseas board cannot consume the detail budget.
-            early = matcher.config["experience_months"] == 0 or bool(
-                job_fit.EARLY_CAREER.search(matcher.effective_config["experience"]))
-
             def priority(row):
                 stated = (row.get("experienceLevel") or {}).get("label", "")
-                early_signal = bool(EARLY_SIGNAL.search(row["name"]) or re.search(r"entry|internship|graduate", stated, re.I))
-                return (early and early_signal, matcher.title_fit(row["name"]), source_date(row.get("releasedDate")))
+                title = row["name"]
+                early_signal = bool(EARLY_SIGNAL.search(title) or re.search(r"entry|internship|graduate", stated, re.I))
+                return (matcher.early_profile and bool(job_fit.PLACEMENT_TITLE.search(title)),
+                        matcher.early_profile and early_signal, matcher.title_fit(title), source_date(row.get("releasedDate")))
 
             shortlist = [item for group in samples.values()
                          for item in sorted(group.values(), key=priority, reverse=True)[:16]]
