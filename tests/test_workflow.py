@@ -211,6 +211,28 @@ class WorkflowTest(unittest.TestCase):
         self.assertEqual(own["profile"]["filename"], "resume.txt")
         self.assertEqual([job["title"] for job in own["jobs"]], ["Python Developer"])
 
+    def test_opportunity_regions_use_the_posting_location(self):
+        cases = [
+            ("Bengaluru", "Python Intern", "india"),
+            ("Remote (India)", "Python Intern", "india"),
+            ("Mysuru, Karnataka", "Python Intern", "india"),
+            ("London, UK", "Python Intern", "overseas"),
+            ("Hyderabad, Pakistan", "Python Intern", "overseas"),
+            ("Remote - US", "Python Intern", "overseas"),
+            ("Remote", "Python Intern (Remote — Canada)", "overseas"),
+            ("Mumbai, India; Dubai, UAE", "Python Intern", "mixed"),
+            ("Remote", "Python Intern", "unknown"),
+            ("Remote APAC", "Python Intern", "unknown"),
+            ("", "Python Intern", "unknown"),
+        ]
+        expected = {}
+        for index, (location, title, region) in enumerate(cases):
+            payload = self.job(f"region-{index}") | {"location": location, "title": title}
+            self.request("POST", "/jobs", payload)
+            expected[payload["url"]] = region
+        jobs = self.request("GET", "/state")["jobs"]
+        self.assertEqual({job["url"]: job["region"] for job in jobs}, expected)
+
     def test_experience_and_location_fit_in_opportunity_list(self):
         self.request("POST", "/settings", {"experience_months": 0, "locations": ["Bangalore", "Remote"], "graduation": 2027})
         listings = [

@@ -1,7 +1,45 @@
 import re
 
+import pycountry
+
 WORK_MODES = {"remote": "Remote", "hybrid": "Hybrid", "onsite": "On-site", "unknown": "Unspecified"}
 CITY_ALIASES = {"bengaluru": "bangalore", "gurugram": "gurgaon", "new delhi": "delhi"}
+INDIA_LOCATIONS = (
+    "andhra pradesh", "ahmedabad", "assam", "bangalore", "bhubaneswar", "chandigarh", "chennai",
+    "coimbatore", "delhi", "faridabad", "gandhinagar", "ghaziabad", "goa", "greater noida",
+    "gujarat", "gurgaon", "gwalior", "hyderabad", "indore", "jaipur", "kanpur", "karnataka",
+    "kerala", "kochi", "kolkata", "lucknow", "maharashtra", "mangalore", "mohali", "mumbai",
+    "mysore", "mysuru", "nagpur", "navi mumbai", "noida", "odisha", "patna", "pune", "punjab",
+    "rajkot", "rajasthan", "surat", "tamil nadu", "telangana", "thane", "thiruvananthapuram",
+    "trivandrum", "uttar pradesh", "vadodara", "varanasi", "vijayawada", "visakhapatnam",
+    "vizag", "west bengal",
+)
+OVERSEAS_CITIES = (
+    "abu dhabi", "amsterdam", "atlanta", "auckland", "austin", "barcelona", "beijing", "berlin",
+    "boston", "brussels", "chicago", "copenhagen", "doha", "dubai", "dublin", "frankfurt",
+    "helsinki", "hong kong", "jakarta", "kuala lumpur", "lisbon", "london", "los angeles",
+    "madrid", "manila", "melbourne", "montreal", "moscow", "munich", "new york", "oslo", "ottawa",
+    "paris", "riyadh", "rome", "são paulo", "sao paulo", "san francisco", "san jose", "seattle", "seoul", "shanghai",
+    "stockholm", "sydney", "taipei", "tokyo", "toronto", "vancouver", "warsaw", "zurich",
+)
+
+
+def place_pattern(places):
+    words = sorted({place.casefold() for place in places}, key=lambda word: (-len(word), word))
+    return re.compile(r"(?<!\w)(?:" + "|".join(map(re.escape, words)) + r")(?!\w)")
+
+
+INDIA_CITY_OR_STATE = place_pattern(INDIA_LOCATIONS)
+FOREIGN_CITY = place_pattern(OVERSEAS_CITIES)
+FOREIGN_COUNTRY = place_pattern({
+    name for country in pycountry.countries if country.alpha_2 != "IN"
+    for name in (country.name, getattr(country, "official_name", country.name),
+                 getattr(country, "common_name", country.name))
+} | {"united states", "united kingdom", "south korea", "north korea", "england", "scotland",
+     "wales", "northern ireland", "vietnam", "taiwan", "russia", "uae", "u.a.e.", "usa",
+     "u.s.a.", "u.s.", "uk", "u.k.", "us only"})
+COUNTRY_CODE = re.compile(r"(?<![\w.])(?:US|UK|UAE)(?![\w.])|(?i:\bremote[–—: (,\s-]+us\b|^\s*us\s*$)")
+INDIA_COUNTRY = re.compile(r"\bindia\b")
 SENIOR_TITLE = re.compile(r"\b(senior|staff|principal|manager|director|lead|sr)\b", re.I)
 EARLY_CAREER = re.compile(r"\b(fresher|entry|graduate|junior|intern(?:ship)?|new grad)\b", re.I)
 MANDATORY = re.compile(r"\b(required|must have|mandatory|essential)\b", re.I)
@@ -110,6 +148,24 @@ def normalize_place(value):
     for alias, city in CITY_ALIASES.items():
         value = re.sub(r"(?<!\w)" + re.escape(alias) + r"(?!\w)", city, value)
     return value
+
+
+def opportunity_region(job):
+    location = job["location"]
+    # A title such as "Data Analyst (Remote — India)" can qualify a bare remote label.
+    if re.fullmatch(r"(?:remote|hybrid|anywhere|unspecified)?", location.strip(), re.I):
+        location = f"{location}; {job['title']}" if re.search(r"\bremote\b", job["title"], re.I) else location
+
+    india = overseas = False
+    for item in re.split(r"[;|/\n]", location):
+        place = normalize_place(item)
+        indian_country = bool(INDIA_COUNTRY.search(place)) or item.strip() == "IN"
+        foreign_country = bool(FOREIGN_COUNTRY.search(place) or COUNTRY_CODE.search(item))
+        india |= indian_country or (not foreign_country and bool(INDIA_CITY_OR_STATE.search(place)))
+        overseas |= foreign_country or (not indian_country and bool(FOREIGN_CITY.search(place)))
+    if india:
+        return "mixed" if overseas else "india"
+    return "overseas" if overseas else "unknown"
 
 
 def work_mode(job):

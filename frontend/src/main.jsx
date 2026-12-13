@@ -1284,12 +1284,19 @@ function JobForm({ run, close, busy }) {
 
 function Finder({ data, run, busy, modal, setModal, action, nav }) {
   const [search, setSearch] = useState("");
-  const [view, setView] = useState("recommended");
+  const [includeOverseas, setIncludeOverseas] = useState(false);
+  const [views, setViews] = useState({ india: "recommended", overseas: "all" });
   const [recent, setRecent] = useState(false);
-  const suggestedCount = data.jobs.filter(
+  const region = includeOverseas ? "overseas" : "india";
+  const regionJobs = data.jobs.filter(
+    (job) =>
+      job.region === region || (!includeOverseas && job.region === "mixed"),
+  );
+  const view = views[region];
+  const suggestedCount = regionJobs.filter(
     (job) => job.job_fit.recommended,
   ).length;
-  const reviewCount = data.jobs.length - suggestedCount;
+  const reviewCount = regionJobs.length - suggestedCount;
   const [location, setLocation] = useState("");
   const [arrangement, setArrangement] = useState("");
   const [experience, setExperience] = useState("");
@@ -1301,7 +1308,7 @@ function Finder({ data, run, busy, modal, setModal, action, nav }) {
       .replaceAll("gurugram", "gurgaon");
   const lastDiscovery = data.last_discovery;
   const looking = data.discovery_running;
-  const jobs = [...data.jobs]
+  const jobs = regionJobs
     .filter(
       (job) =>
         (view === "all" ||
@@ -1440,7 +1447,7 @@ function Finder({ data, run, busy, modal, setModal, action, nav }) {
             <input
               value={location}
               onChange={(event) => setLocation(event.target.value)}
-              placeholder="e.g. Chennai"
+              placeholder={includeOverseas ? "e.g. London" : "e.g. Chennai"}
             />
           </Field>
           <Field label="Work arrangement">
@@ -1469,6 +1476,20 @@ function Finder({ data, run, busy, modal, setModal, action, nav }) {
           </Field>
         </div>
         <div className="filter-preferences">
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={includeOverseas}
+              onChange={(event) => {
+                setIncludeOverseas(event.target.checked);
+                setLocation("");
+              }}
+            />
+            Include overseas
+          </label>
+          <span>
+            Showing: {includeOverseas ? "Outside India only" : "India"}
+          </span>
           <span>
             Preferred: {data.settings.locations.join(", ") || "Any location"}
           </span>
@@ -1483,7 +1504,10 @@ function Finder({ data, run, busy, modal, setModal, action, nav }) {
       </Panel>
       <Panel
         title="Opportunities"
-        subtitle={jobs.length + " matching opportunities"}
+        subtitle={
+          jobs.length +
+          (includeOverseas ? " matches outside India" : " matches in India")
+        }
       >
         <div className="tabs" aria-label="Opportunity views">
           {[
@@ -1496,7 +1520,9 @@ function Finder({ data, run, busy, modal, setModal, action, nav }) {
               key={value}
               aria-pressed={view === value}
               className={view === value ? "active" : ""}
-              onClick={() => setView(value)}
+              onClick={() =>
+                setViews((previous) => ({ ...previous, [region]: value }))
+              }
             >
               {label}
             </button>
@@ -1517,9 +1543,11 @@ function Finder({ data, run, busy, modal, setModal, action, nav }) {
               </Button>
             }
           >
-            {data.jobs.length
+            {regionJobs.length
               ? "Try changing the filters or check Needs review for listings with experience or evidence gaps."
-              : "Run resume-based discovery or add an opportunity manually."}
+              : includeOverseas
+                ? "No saved roles have a confirmed location outside India. Run discovery to check your job boards."
+                : "No saved roles have a confirmed India location. Run discovery to check your job boards."}
           </Empty>
         )}
       </Panel>

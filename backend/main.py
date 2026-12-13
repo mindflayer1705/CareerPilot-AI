@@ -226,6 +226,7 @@ def state():
             job["job_fit"] = details
             job["experience_fit"] = details["experience"]
             job["location_fit"] = job_fit.location(job, config)
+            job["region"] = job_fit.opportunity_region(job)
         return {
             "settings": config, "profile": master, "statuses": STATUSES, "steps": STEPS,
             "profile_id": store.PROFILE_SCOPE.get(), "people": store.people(), "resume_signals": signals,

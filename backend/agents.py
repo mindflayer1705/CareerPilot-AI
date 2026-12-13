@@ -128,7 +128,7 @@ def discover(provider, board):
                 continue
             title = posting["title"]
             yield {"company": board, "title": title, "url": posting["jobUrl"],
-                   "location": ", ".join(filter(None, [posting.get("location"),
+                   "location": "; ".join(filter(None, [posting.get("location"),
                        *(entry.get("location") for entry in (posting.get("secondaryLocations") or []))])),
                    "kind": kind_for(title, (posting.get("employmentType") or "").replace("FullTime", "full-time").replace("PartTime", "part-time")),
                    "work_mode": (posting.get("workplaceType") or ("remote" if posting.get("isRemote") else "unknown")).lower(),
@@ -140,12 +140,13 @@ def discover(provider, board):
         for posting in response.json():
             categories = posting.get("categories") or {}
             title = posting["text"]
+            locations = categories.get("allLocations") or [categories.get("location")]
             detail = "\n".join(
                 "\n".join(part for part in (clean_html(item.get("text")), clean_html(item.get("content"))) if part)
                 for item in posting.get("lists", [])
             )
             yield {"company": board, "title": title, "url": posting.get("applyUrl") or posting["hostedUrl"],
-                   "location": categories.get("location") or "", "kind": kind_for(title, categories.get("commitment") or ""),
+                   "location": "; ".join(filter(None, locations)), "kind": kind_for(title, categories.get("commitment") or ""),
                    "work_mode": (posting.get("workplaceType") or "unknown").lower(),
                    "description": ((posting.get("descriptionPlain") or clean_html(posting.get("description"))) + "\n" + detail)[:20000],
                    "source": "Lever", "source_date": source_date(posting.get("createdAt")), "date_kind": "listed"}

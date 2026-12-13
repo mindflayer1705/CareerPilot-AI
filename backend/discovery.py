@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 
 import httpx
+import pycountry
 
 from . import agents, job_fit
 from .store import rows
@@ -276,6 +277,7 @@ def adzuna(role, location):
     if country not in {"at", "au", "be", "br", "ca", "ch", "de", "es", "fr", "gb", "in", "it",
                        "mx", "nl", "nz", "pl", "sg", "us", "za"}:
         raise ValueError("Unsupported Adzuna country.")
+    country_name = pycountry.countries.get(alpha_2=country.upper()).name
     params = {"app_id": os.environ["ADZUNA_APP_ID"], "app_key": os.environ["ADZUNA_APP_KEY"],
               "results_per_page": 30, "what": role}
     if location and location.casefold() != "remote":
@@ -287,6 +289,8 @@ def adzuna(role, location):
     for posting in response.json()["results"]:
         title = agents.clean_html(posting["title"])
         place = (posting.get("location") or {}).get("display_name", "")
+        if country_name.casefold() not in place.casefold():
+            place = ", ".join(filter(None, [place, country_name]))
         yield {"company": (posting.get("company") or {}).get("display_name") or "Company undisclosed",
                "title": title, "url": posting["redirect_url"], "location": place,
                "kind": agents.kind_for(title, (posting.get("contract_time") or "").replace("_", "-")),
