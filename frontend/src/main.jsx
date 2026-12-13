@@ -1299,7 +1299,9 @@ function Finder({ data, run, busy, modal, setModal, action, nav }) {
   const reviewCount = regionJobs.length - suggestedCount;
   const [location, setLocation] = useState("");
   const [arrangement, setArrangement] = useState("");
-  const [experience, setExperience] = useState("");
+  const [experienceYears, setExperienceYears] = useState("");
+  const experienceMonths =
+    experienceYears === "" ? null : Number(experienceYears) * 12;
   const normalizeLocation = (value) =>
     value
       .toLowerCase()
@@ -1321,7 +1323,9 @@ function Finder({ data, run, busy, modal, setModal, action, nav }) {
             normalizeLocation(location),
           )) &&
         (!arrangement || job.location_fit.mode === arrangement) &&
-        (!experience || job.experience_fit.status === experience) &&
+        (experienceMonths === null ||
+          (job.experience_fit.minimum_months !== null &&
+            job.experience_fit.minimum_months <= experienceMonths)) &&
         [job.title, job.location, job.company, job.kind]
           .join(" ")
           .toLowerCase()
@@ -1463,16 +1467,20 @@ function Finder({ data, run, busy, modal, setModal, action, nav }) {
               ))}
             </select>
           </Field>
-          <Field label="Experience fit">
-            <select
-              value={experience}
-              onChange={(event) => setExperience(event.target.value)}
-            >
-              <option value="">Any experience fit</option>
-              <option value="match">Meets stated minimum</option>
-              <option value="unspecified">Minimum unspecified</option>
-              <option value="review">Needs review</option>
-            </select>
+          <Field label="Experience years">
+            <input
+              type="number"
+              min={0}
+              step="any"
+              inputMode="decimal"
+              value={experienceYears}
+              onChange={(event) => setExperienceYears(event.target.value)}
+              placeholder="Any years"
+              aria-describedby="opportunity-experience-help"
+            />
+            <small id="opportunity-experience-help">
+              Shows jobs with a stated minimum at or below this number.
+            </small>
           </Field>
         </div>
         <div className="filter-preferences">
