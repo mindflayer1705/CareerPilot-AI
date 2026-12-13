@@ -4,6 +4,7 @@ import re
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from functools import cached_property
 
 import httpx
 import pycountry
@@ -25,9 +26,12 @@ ROLE_SKILLS = {
     "Machine Learning Engineer": ("machine learning", "deep learning", "pytorch", "tensorflow", "scikit-learn", "nlp", "computer vision"),
     "Data Scientist": ("data science", "statistics", "machine learning", "pandas", "numpy", "predictive modeling", "jupyter", "r programming"),
     "Data Analyst": ("data analysis", "sql", "excel", "tableau", "power bi", "dashboards"),
+    "Data Engineer": ("etl", "data pipelines", "apache spark", "apache airflow", "dbt", "sql", "snowflake", "databricks"),
+    "MLOps Engineer": ("mlops", "model deployment", "mlflow", "kubernetes", "docker", "model monitoring"),
     "Python Developer": ("python", "django", "flask", "fastapi"),
     "Frontend Developer": ("react", "javascript", "typescript", "angular", "vue", "css", "html"),
     "Backend Developer": ("rest api", "node.js", "spring boot", "django", "fastapi", "postgresql", "redis"),
+    "Full Stack Developer": ("react", "typescript", "javascript", "node.js", "rest api", "django", "postgresql"),
     "Software Engineer": ("software development", "java", "c++", "c#", "golang", "algorithms", "git"),
     "DevOps Engineer": ("kubernetes", "terraform", "docker", "jenkins", "ci/cd", "aws", "azure"),
     "Cybersecurity Analyst": ("cybersecurity", "siem", "splunk", "incident response", "security operations"),
@@ -49,10 +53,71 @@ SKILL_ALIASES = {"python3": "python", "python 3": "python", "scikit learn": "sci
                  "sklearn": "scikit-learn", "powerbi": "power bi", "nodejs": "node.js",
                  "node js": "node.js", "reactjs": "react", "react.js": "react",
                  "postgres": "postgresql", "llms": "llm", "large language models": "llm",
-                 "retrieval augmented generation": "rag", "amazon web services": "aws"}
+                  "retrieval augmented generation": "rag", "amazon web services": "aws",
+                 "spark": "apache spark", "airflow": "apache airflow", "data pipeline": "data pipelines",
+                 "restful api": "rest api", "rest apis": "rest api"}
 SKILL_TERMS = {skill for skills in ROLE_SKILLS.values() for skill in skills} | SKILL_ALIASES.keys()
 SKILL_PATTERN = re.compile(r"(?<![\w+#])(" + "|".join(map(re.escape, sorted(SKILL_TERMS, key=lambda term: (-len(term), term))))
                            + r")(?![\w+#])", re.I)
+
+
+ROLE_ALIASES = {
+    "Machine Learning Engineer": r"machine learning(?: engineer| developer| intern| research| scientist| trainee| specialist|$)|ai[/ -]ml|ml engineer|ml intern|applied scientist",
+    "Generative AI Engineer": r"generative ai|gen[ -]?ai|llm engineer|llm intern|applied ai|ai engineer|ai intern",
+    "Data Scientist": r"data scien(?:ce|tist)|statistical analyst|applied data scientist",
+    "Data Analyst": r"data analys(?:t|is)|data analytics|business intelligence|bi analyst|reporting analyst|mis analyst|analytics intern",
+    "Data Engineer": r"data engineer(?:ing)?|etl developer|data pipeline engineer|analytics engineer",
+    "MLOps Engineer": r"mlops|ml ops|model deployment engineer|machine learning platform engineer",
+    "Python Developer": r"python (?:developer|engineer|software engineer|backend engineer|intern)",
+    "Software Engineer": r"software (?:engineer(?:ing)?|developer|development engineer|development intern|intern)|sde(?: i)?",
+    "Frontend Developer": r"front[ -]?end (?:developer|engineer|intern)|ui developer|web frontend",
+    "Backend Developer": r"back[ -]?end (?:developer|engineer|intern)|server[ -]side developer|api developer",
+    "Full Stack Developer": r"full[ -]?stack (?:developer|engineer|intern)",
+    "QA Engineer": r"qa (?:engineer|analyst|intern)|quality assurance|software tester|software testing",
+    "DevOps Engineer": r"devops (?:engineer|intern)|site reliability engineer|platform engineer",
+}
+ROLE_PATTERNS = {role: re.compile(r"(?<!\w)(?:" + pattern + r")(?!\w)", re.I)
+                 for role, pattern in ROLE_ALIASES.items()}
+RELATED_ROLES = {
+    "Python Developer": {"Backend Developer", "Full Stack Developer"},
+    "Software Engineer": {"Backend Developer", "Frontend Developer", "Full Stack Developer", "QA Engineer"},
+    "Data Analyst": {"Data Engineer", "Data Scientist"},
+    "Data Scientist": {"Machine Learning Engineer", "Data Analyst", "Data Engineer"},
+    "Machine Learning Engineer": {"Data Scientist", "Generative AI Engineer", "MLOps Engineer"},
+    "Generative AI Engineer": {"Machine Learning Engineer", "MLOps Engineer"},
+    "Backend Developer": {"Python Developer", "Full Stack Developer"},
+    "Frontend Developer": {"Full Stack Developer"},
+}
+
+
+def title_families(value):
+    return {role for role, pattern in ROLE_PATTERNS.items() if pattern.search(value)}
+
+
+DEGREES = {
+    "bachelor’s": re.compile(r"(?<!\w)(?:bachelor(?:s|[’']s)?|b\.e\.?|b\.tech\.?|b\.sc\.?|b\.s\.?|undergraduate)(?!\w)", re.I),
+    "master’s": re.compile(r"(?<!\w)(?:master(?:s|[’']s)?|m\.e\.?|m\.tech\.?|m\.sc\.?|m\.s\.?|mba)(?!\w)", re.I),
+    "doctorate": re.compile(r"(?<!\w)(?:ph\.?d\.?|doctorate|doctoral)(?!\w)", re.I),
+}
+DEGREE_LEVEL = {degree: index for index, degree in enumerate(DEGREES, start=1)}
+
+
+def degrees_mentioned(text):
+    return {degree for degree, pattern in DEGREES.items() if pattern.search(text)}
+
+
+def degree_requirement(job):
+    title_degrees = degrees_mentioned(job["title"])
+    if title_degrees:
+        return min(title_degrees, key=DEGREE_LEVEL.get)
+    minimums = []
+    for line in re.split(r"\n|(?<!\d)\.(?=\s+[A-Z]|$)", job["description"]):
+        degrees = degrees_mentioned(line)
+        if (degrees and not job_fit.PREFERRED.search(line) and
+                re.search(r"\b(?:required|must|currently enrolled|currently pursuing|eligib|working towards|minimum)\b",
+                          line, re.I)):
+            minimums.append(min(degrees, key=DEGREE_LEVEL.get))
+    return max(minimums, key=DEGREE_LEVEL.get, default="")
 
 
 SECTION_NAMES = {
@@ -89,6 +154,7 @@ def signals(master):
     evidence = {}
     sections = set()
     graduation = None
+    degrees = set()
     explicit_roles = set()
     section = ""
     for raw in text.splitlines():
@@ -102,6 +168,8 @@ def signals(master):
             line = content
         if not line:
             continue
+        if section == "education":
+            degrees.update(degrees_mentioned(line))
         if section in {"education", "summary"} or re.search(r"graduat|expected", line, re.I):
             year = re.search(r"\b(?:expected|class of|graduat(?:ing|ion)(?: year)?(?: in)?)[^0-9]{0,16}(20\d{2})\b", line, re.I)
             if year:
@@ -134,7 +202,7 @@ def signals(master):
             candidates.append((4 * explicit + 2 * applied + len(overlap), role))
     candidates.sort(key=lambda item: (-item[0], item[1]))
     return {"roles": [item[1] for item in candidates[:8]], "skills": sorted(evidence), "evidence": evidence,
-            "sections": sorted(sections), "graduation": graduation}
+            "sections": sorted(sections), "graduation": graduation, "degrees": sorted(degrees, key=DEGREE_LEVEL.get)}
 
 
 def requirements(description):
@@ -195,11 +263,11 @@ class Matcher:
     config: dict
     resume: dict
 
-    @property
+    @cached_property
     def roles(self):
         return list(dict.fromkeys([*self.config["roles"], *self.resume["roles"]]))
 
-    @property
+    @cached_property
     def effective_config(self):
         config = self.config | {"roles": self.roles, "graduation": self.config["graduation"] or self.resume["graduation"] or 0}
         if not config["experience"] and config["experience_months"] < 0:
@@ -208,8 +276,36 @@ class Matcher:
                 config["experience"] = "Fresher"
         return config
 
+    @cached_property
+    def role_families(self):
+        return {role: title_families(role) for role in self.roles}
+
+    def role_alignment(self, title, job_skills=None):
+        target_roles = title_families(title)
+        candidate_roles = set().union(*self.role_families.values())
+        shared = sorted(candidate_roles & target_roles)
+        if shared:
+            literal = agents.role_match(title, self.roles)
+            if literal >= .80:
+                return literal, "Target title match"
+            return .90, f"Equivalent title for {shared[0]}"
+
+        custom = agents.role_match(title, [role for role, families in self.role_families.items() if not families])
+        if custom >= .80:
+            return custom, "Target title match"
+
+        adjacent = set().union(*(RELATED_ROLES.get(role, set()) for role in candidate_roles)) & target_roles
+        for role in sorted(adjacent):
+            proof = {skill for skill in ROLE_SKILLS[role]
+                     if self.resume["evidence"].get(skill, {}).get("level") in {"project", "work"}}
+            if job_skills is not None:
+                proof &= job_skills
+            if len(proof) >= 2:
+                return .68, f"Related {role} opening with evidence in {', '.join(sorted(proof)[:3])}"
+        return min(custom, .64), ""
+
     def title_fit(self, title):
-        return agents.role_match(title, self.roles)
+        return self.role_alignment(title)[0]
 
     def assess(self, job):
         title = job["title"]
@@ -221,7 +317,7 @@ class Matcher:
         applied = [skill for skill in matches if EVIDENCE_LEVELS[evidence[skill]["level"]] >= 2]
         missing = sorted(set(needed["required"]) - evidence.keys())
         undersupported = sorted(set(needed["required"]) & evidence.keys() - set(applied))
-        role_fit = self.title_fit(title)
+        role_fit, match_reason = self.role_alignment(title, words)
         relevant = role_fit >= .65
         eligibility_experience = job_fit.experience(job, config)
         early_profile = config["experience_months"] == 0 or bool(job_fit.EARLY_CAREER.search(config["experience"]))
@@ -230,6 +326,11 @@ class Matcher:
             or re.search(r"\b(?:freshers? welcome|new graduates?|recent graduates?|no experience required|entry[- ]level role)\b",
                          job["description"], re.I)))
         reasons = []
+        required_degree = degree_requirement(job)
+        candidate_degrees = degrees_mentioned(config["degree"]) | set(self.resume["degrees"])
+        if required_degree and (not candidate_degrees or
+                max(DEGREE_LEVEL[degree] for degree in candidate_degrees) < DEGREE_LEVEL[required_degree]):
+            reasons.append(f"Posting asks for a {required_degree} degree or program")
         if early_profile and not early_role and job["source"] != "Manual":
             reasons.append("Entry-level hiring is not stated")
         if missing and self.resume["skills"]:
@@ -238,7 +339,8 @@ class Matcher:
             reasons.append("Some required skills are listed without project or work evidence")
         if job["source"] != "Manual" and not matches:
             reasons.append("No matching skills found in the resume")
-        base, eligibility = agents.assess(job, config)
+        base, eligibility = agents.assess(job, config, role_score=role_fit if self.roles else None,
+                                          experience_fit=eligibility_experience)
         if reasons:
             eligibility = "; ".join(([eligibility] if eligibility != "Eligible" else []) + reasons)
         score = round(base * .65 + min(35, sum(EVIDENCE_LEVELS[evidence[skill]["level"]] * 3 for skill in matches))
@@ -246,7 +348,8 @@ class Matcher:
         details = needed | {"missing": missing, "limited_evidence": undersupported,
                             "evidence": [{"skill": skill, **evidence[skill]} for skill in matches[:12]],
                             "career_level": "Early career" if early_role else "Level unspecified",
-                            "experience": eligibility_experience, "recommended": relevant and eligibility == "Eligible"}
+                            "experience": eligibility_experience, "match_reason": match_reason, "required_degree": required_degree,
+                            "recommended": relevant and eligibility == "Eligible"}
         if eligibility_experience["senior_title"] or (eligibility_experience["minimum_months"] or 0) >= 24:
             details["career_level"] = "Experienced"
         return max(0, score), eligibility, matches, relevant, details
@@ -325,8 +428,16 @@ def smartrecruiters(board, matcher):
                 }
 
             # Keep each search balanced so a large domestic or overseas board cannot consume the detail budget.
+            early = matcher.config["experience_months"] == 0 or bool(
+                job_fit.EARLY_CAREER.search(matcher.effective_config["experience"]))
+
+            def priority(row):
+                stated = (row.get("experienceLevel") or {}).get("label", "")
+                early_signal = bool(EARLY_SIGNAL.search(row["name"]) or re.search(r"entry|internship|graduate", stated, re.I))
+                return (early and early_signal, matcher.title_fit(row["name"]), source_date(row.get("releasedDate")))
+
             shortlist = [item for group in samples.values()
-                         for item in sorted(group.values(), key=lambda row: source_date(row.get("releasedDate")), reverse=True)[:16]]
+                         for item in sorted(group.values(), key=priority, reverse=True)[:16]]
             for posting in queries.map(detail, shortlist):
                 if posting:
                     yield posting

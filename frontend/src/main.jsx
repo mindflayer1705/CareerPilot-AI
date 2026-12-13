@@ -1080,6 +1080,16 @@ function JobRequirements({ job }) {
       <p>
         {postingDate(job).label} · {fit.career_level}
       </p>
+      {fit.match_reason && (
+        <p>
+          <strong>Why this role fits:</strong> {fit.match_reason}
+        </p>
+      )}
+      {fit.required_degree && (
+        <p>
+          <strong>Education requirement:</strong> {fit.required_degree}
+        </p>
+      )}
       {fit.required.length > 0 && (
         <p>
           <strong>Required skills:</strong> {fit.required.join(", ")}

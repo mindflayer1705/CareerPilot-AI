@@ -12,7 +12,14 @@ INDIA_LOCATIONS = (
     "mysore", "mysuru", "nagpur", "navi mumbai", "noida", "odisha", "patna", "pune", "punjab",
     "rajkot", "rajasthan", "surat", "tamil nadu", "telangana", "thane", "thiruvananthapuram",
     "trivandrum", "uttar pradesh", "vadodara", "varanasi", "vijayawada", "visakhapatnam",
-    "vizag", "west bengal",
+    "vizag", "west bengal", "agartala", "agra", "ajmer", "amritsar", "arunachal pradesh",
+    "aurangabad", "bareilly", "bihar", "bhopal", "chhattisgarh", "cuttack", "dehradun", "dhanbad",
+    "durgapur", "guntur", "guwahati", "haryana", "himachal pradesh", "hubballi", "imphal",
+    "jabalpur", "jammu", "jamshedpur", "jharkhand", "jodhpur", "jalandhar",
+    "kashmir", "kohima", "kota", "ladakh", "ludhiana", "madhya pradesh", "madurai", "manipur",
+    "meghalaya", "meerut", "mizoram", "nagaland", "nashik", "puducherry", "pondicherry",
+    "raipur", "ranchi", "salem", "shillong", "shimla", "sikkim", "srinagar", "tiruchirappalli",
+    "tirupati", "tripura", "udaipur", "ujjain", "uttarakhand", "warangal",
 )
 OVERSEAS_CITIES = (
     "abu dhabi", "amsterdam", "atlanta", "auckland", "austin", "barcelona", "beijing", "berlin",

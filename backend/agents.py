@@ -50,13 +50,15 @@ def role_match(title, roles):
     return max((len(terms(role) & title_terms) / len(terms(role)) for role in roles if terms(role)), default=0)
 
 
-def assess(job, config, location=None):
+def assess(job, config, location=None, role_score=None, experience_fit=None):
     title = job["title"].lower()
     description = job["description"]
-    roles = role_match(title, config["roles"]) if config["roles"] else 1
+    roles = role_score if role_score is not None else (role_match(title, config["roles"]) if config["roles"] else 1)
     if location is None:
         location = job_fit.location(job, config)["status"] != "review"
-    experience_ok = job_fit.experience(job, config)["status"] != "review"
+    if experience_fit is None:
+        experience_fit = job_fit.experience(job, config)
+    experience_ok = experience_fit["status"] != "review"
     graduation_ok = job_fit.graduation_matches(description, config["graduation"])
     kind_ok = not config["types"] or job["kind"] in config["types"]
     criteria = [

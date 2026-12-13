@@ -144,6 +144,8 @@ def scan(force=False):
               f"Fetched {len(postings)} unique listings. {failures} source errors.", run)
         event("Check Job Eligibility", "analyzing", f"Checking experience, graduation and location on {len(postings)} listings.", run)
         for job in postings.values():
+            if matcher.title_fit(job["title"]) < .65:
+                continue
             match = matcher.measure(job)
             if match[3]:
                 found.append((job, match))

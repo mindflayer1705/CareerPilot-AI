@@ -297,6 +297,41 @@ class WorkflowTest(unittest.TestCase):
         self.assertTrue(all(job["date_kind"] == "posted" and job["source"] == "SmartRecruiters" for job in postings))
         self.assertTrue(all(matcher.assess(job)[4]["required"] == ["python", "sql"] for job in postings))
 
+    def test_title_tuning_adds_equivalent_and_evidence_backed_roles(self):
+        from backend import discovery
+
+        master = {"text": "Candidate\nProjects\n- Built Python services with Django and FastAPI.\n- Trained machine learning models with pandas and scikit-learn."}
+        evidence = discovery.signals(master) | {"roles": []}
+        matcher = discovery.Matcher(store.DEFAULTS | {
+            "roles": ["Python Developer", "Machine Learning Intern"], "experience_months": 0,
+        }, evidence)
+        foundation = self.job() | {"source": "Greenhouse", "kind": "internship"}
+        equivalent = foundation | {
+            "title": "Applied Scientist Intern", "description": "Requirements:\nscikit-learn and pandas.\nNo experience required.",
+        }
+        adjacent = foundation | {
+            "title": "Backend Engineer Intern", "description": "Requirements:\nDjango and FastAPI.\nNo experience required.",
+        }
+        unrelated = foundation | {
+            "title": "Backend Engineer Intern", "description": "Requirements:\nJava and Spring Boot.",
+        }
+        senior = equivalent | {
+            "title": "Applied Scientist Intern", "description": "Minimum 3 years of experience with machine learning and pandas.",
+        }
+        misleading = foundation | {
+            "title": "Machine Learning Data Annotator", "description": "Entry-level role using Python and pandas.",
+        }
+        self.assertTrue(matcher.assess(equivalent)[4]["recommended"])
+        self.assertIn("Equivalent title", matcher.assess(equivalent)[4]["match_reason"])
+        self.assertTrue(matcher.assess(adjacent)[4]["recommended"])
+        self.assertIn("Related Backend Developer", matcher.assess(adjacent)[4]["match_reason"])
+        self.assertFalse(matcher.assess(unrelated)[3])
+        self.assertFalse(matcher.assess(senior)[4]["recommended"])
+        doctorate = equivalent | {"title": "Applied Scientist PhD Intern"}
+        self.assertFalse(matcher.assess(doctorate)[4]["recommended"])
+        self.assertEqual(matcher.assess(doctorate)[4]["required_degree"], "doctorate")
+        self.assertFalse(matcher.assess(misleading)[3])
+
     def test_fresher_recommendations_use_projects_and_requirements(self):
         self.request("PUT", "/profile", {"filename": "candidate.txt", "text":
                      "Candidate Name\nEducation\nExpected graduation 2027\nProjects\n- Built Python and SQL reports.\nSkills\nCurrently learning AWS.\nNever used Tableau."})
