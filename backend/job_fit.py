@@ -1,4 +1,5 @@
 import re
+from functools import lru_cache
 
 import pycountry
 
@@ -79,10 +80,10 @@ def duration_label(months):
     return f"{years} year" + ("" if years == 1 else "s")
 
 
-def experience(job, config):
+@lru_cache(maxsize=1024)
+def experience_requirements(description):
     required, preferred = [], []
     section = ""
-    description = job["description"]
     for raw in re.split(r"\n|[;•●]|(?<!\d)\.(?=\s+[A-Z]|$)", description):
         clause = " ".join(raw.split()).strip(" -")
         if not clause:
@@ -118,6 +119,11 @@ def experience(job, config):
         required.append((0, explicit_none.group(0)))
     minimum, evidence = max(required, default=(None, ""), key=lambda item: item[0])
     preferred_months = max((months for months, _ in preferred), default=None)
+    return minimum, evidence, preferred_months
+
+
+def experience(job, config):
+    minimum, evidence, preferred_months = experience_requirements(job["description"])
     candidate = config.get("experience_months", -1)
     entry = bool(EARLY_CAREER.search(config["experience"]))
     if candidate == -1:

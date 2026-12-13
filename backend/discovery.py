@@ -4,7 +4,7 @@ import re
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from functools import cached_property
+from functools import cached_property, lru_cache
 
 import httpx
 import pycountry
@@ -106,12 +106,13 @@ def degrees_mentioned(text):
     return {degree for degree, pattern in DEGREES.items() if pattern.search(text)}
 
 
-def degree_requirement(job):
-    title_degrees = degrees_mentioned(job["title"])
+@lru_cache(maxsize=1024)
+def degree_requirement(title, description):
+    title_degrees = degrees_mentioned(title)
     if title_degrees:
         return min(title_degrees, key=DEGREE_LEVEL.get)
     minimums = []
-    for line in re.split(r"\n|(?<!\d)\.(?=\s+[A-Z]|$)", job["description"]):
+    for line in re.split(r"\n|(?<!\d)\.(?=\s+[A-Z]|$)", description):
         degrees = degrees_mentioned(line)
         if (degrees and not job_fit.PREFERRED.search(line) and
                 re.search(r"\b(?:required|must|currently enrolled|currently pursuing|eligib|working towards|minimum)\b",
@@ -205,6 +206,7 @@ def signals(master):
             "sections": sorted(sections), "graduation": graduation, "degrees": sorted(degrees, key=DEGREE_LEVEL.get)}
 
 
+@lru_cache(maxsize=1024)
 def requirements(description):
     required, preferred, mentioned, clues = set(), set(), set(), []
     section = ""
@@ -326,7 +328,7 @@ class Matcher:
             or re.search(r"\b(?:freshers? welcome|new graduates?|recent graduates?|no experience required|entry[- ]level role)\b",
                          job["description"], re.I)))
         reasons = []
-        required_degree = degree_requirement(job)
+        required_degree = degree_requirement(title, job["description"])
         candidate_degrees = degrees_mentioned(config["degree"]) | set(self.resume["degrees"])
         if required_degree and (not candidate_degrees or
                 max(DEGREE_LEVEL[degree] for degree in candidate_degrees) < DEGREE_LEVEL[required_degree]):
