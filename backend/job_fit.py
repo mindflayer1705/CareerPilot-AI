@@ -54,17 +54,30 @@ MANDATORY = re.compile(r"\b(required|must have|mandatory|essential)\b", re.I)
 PREFERRED = re.compile(r"\b(preferred|preferably|desirable|nice to have|nice-to-have|bonus|a plus|advantage|ideal(?:ly)?)\b", re.I)
 REQUIRED = re.compile(r"\b(required|requirements?|minimum|at least|must have|mandatory|essential)\b", re.I)
 NUMBER = r"\d{1,2}(?:\.\d+)?"
+COHORT_YEARS = r"20\d{2}(?:\s*(?:,\s*(?:and |or )?|/|to|through|and|or|[-–—])\s*20\d{2})*"
 GRADUATION = re.compile(
-    r"\b(?:class(?:es)? of|graduat(?:ing|ion(?: year)?|e|ed)(?:\s+(?:in|between))?)"
-    r"\s+(20\d{2}(?:\s*(?:,|/|to|and|or|[-–—])\s*20\d{2})*)", re.I,
+    rf"\b(?:class(?:es)? of|batch(?:es)?(?: of)?|graduat(?:ing|ion(?: year)?|e|ed)(?:\s+(?:in|between))?)"
+    rf"\s*:?\s*({COHORT_YEARS})\b|\b({COHORT_YEARS})\s+(?:graduat(?:ing )?batch|batch|graduates? only)\b",
+    re.I,
 )
+COHORT_RANGE = re.compile(r"(20\d{2})\s*(?:[-–—]|to|through)\s*(20\d{2})", re.I)
 DURATION = re.compile(
     rf"(?<![\w.])(?P<lower>{NUMBER})\s*\+?\s*"
     rf"(?:(?:-|–|—|to)\s*(?P<upper>{NUMBER})\s*)?"
     r"(?P<unit>years?|yrs?|months?)\b", re.I,
 )
 EXPERIENCE = re.compile(r"\b(experience|exp|background|working (?:with|as|in)|hands[ -]on|professional practice|building|developing|designing|managing|leading)\b", re.I)
-NO_EXPERIENCE = re.compile(r"\b(?:no (?:prior |previous |professional )?experience (?:is )?(?:required|needed|necessary)|freshers? (?:are )?(?:welcome|encouraged|eligible))\b", re.I)
+NO_EXPERIENCE = re.compile(
+    r"\b(?:no (?:(?:prior|previous|professional|relevant|work|industry)\s+){0,3}experience(?:\s+is)?[ -]+(?:required|needed|necessary)"
+    r"|(?:prior|previous) (?:professional |work |industry )?experience (?:is )?not (?:required|needed|necessary)"
+    r"|freshers? (?:can apply|(?:are )?(?:welcome|encouraged|eligible)))\b", re.I,
+)
+EXPERIENCE_HEADING = re.compile(
+    r"(?:requirements?|(?:minimum |basic |required |preferred |desired )?qualifications|"
+    r"(?:minimum |required |preferred |desired )?experience(?: required| preferred)?|"
+    r"preferred skills|nice to have|what you(?:'ll| will) (?:need|bring)|what we(?:'re| are) looking for|"
+    r"eligibility|must haves?)", re.I,
+)
 RESTRICTED_LOCATION = re.compile(
     r"\b(?:us|usa|united states|uk|united kingdom|canada|india|europe|emea|apac|australia|"
     r"north america|latin america|latam|germany|france|singapore|based in|within)\b", re.I,
@@ -88,14 +101,14 @@ def experience_requirements(description):
         clause = " ".join(raw.split()).strip(" -")
         if not clause:
             continue
-        if (len(clause) <= 50 and not DURATION.search(clause)) or ":" in clause[:55]:
-            heading = clause.split(":", 1)[0]
+        heading = clause.split(":", 1)[0].strip()
+        if EXPERIENCE_HEADING.fullmatch(heading):
             if PREFERRED.search(heading):
                 section = "preferred"
-            elif REQUIRED.search(heading):
+            else:
                 section = "required"
-            elif re.fullmatch(r"about .*|responsibilities|benefits|about us|what you will do", heading, re.I):
-                section = ""
+        elif re.fullmatch(r"about .*|responsibilities|benefits|perks|what you(?:'ll| will) do", heading, re.I):
+            section = ""
         durations = list(DURATION.finditer(clause))
         for index, item in enumerate(durations):
             end = durations[index + 1].start() if index + 1 < len(durations) else len(clause)
@@ -103,9 +116,11 @@ def experience_requirements(description):
             heading_end = clause.find(":", start, item.start())
             fragment = clause[heading_end + 1 if heading_end >= 0 else start:end]
             nearby = clause[max(start, item.start() - 45):min(end, item.end() + 65)]
-            if not (EXPERIENCE.search(nearby) or (section == "required" and re.search(r"\b(?:with|using|in)\b", clause[item.end():end]))):
+            if not (EXPERIENCE.search(nearby) or (section and re.search(r"\b(?:with|using|in)\b", clause[item.end():end]))):
                 continue
             if re.search(r"\b(?:we have|our company|company has|in business|were founded)\b", nearby, re.I):
+                continue
+            if re.search(r"\b(?:up to|at most|maximum(?: of)?|no more than)\s*$", clause[start:item.start()], re.I):
                 continue
             months = round(float(item["lower"]) * (1 if item["unit"].lower().startswith("month") else 12))
             # A qualifying preference applies to the duration nearest that wording.
@@ -146,13 +161,21 @@ def experience(job, config):
             "preferred_months": preferred_months, "senior_title": senior}
 
 
-def graduation_matches(description, year):
+@lru_cache(maxsize=1024)
+def graduation_years(description):
     stated = set()
-    for group in GRADUATION.findall(description):
+    for prefix, suffix in GRADUATION.findall(description):
+        group = prefix or suffix
         years = [int(value) for value in re.findall(r"20\d{2}", group)]
         stated.update(years)
-        if len(years) == 2 and re.search(r"[-–—]|\bto\b", group, re.I):
-            stated.update(range(min(years), max(years) + 1))
+        for start, end in COHORT_RANGE.findall(group):
+            lower, upper = sorted((int(start), int(end)))
+            stated.update(range(lower, upper + 1))
+    return tuple(sorted(stated))
+
+
+def graduation_matches(description, year):
+    stated = graduation_years(description)
     return not stated or year in stated
 
 

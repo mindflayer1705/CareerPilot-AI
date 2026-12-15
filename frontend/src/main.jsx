@@ -1107,6 +1107,9 @@ function JobRequirements({ job }) {
           <strong>Education requirement:</strong> {fit.required_degree}
         </p>
       )}
+      {fit.graduation_years.length > 0 && (
+        <p><strong>Graduation years in posting:</strong> {fit.graduation_years.join(", ")}</p>
+      )}
       {fit.required.length > 0 && (
         <p>
           <strong>Required skills:</strong> {fit.required.join(", ")}
@@ -1354,6 +1357,7 @@ function JobPortalLinks({ includeOverseas, targetRole, opportunityPath }) {
 function Finder({ data, run, busy, modal, setModal, action, nav }) {
   const [search, setSearch] = useState("");
   const [includeOverseas, setIncludeOverseas] = useState(false);
+  const [onlyUnstatedExperience, setOnlyUnstatedExperience] = useState(false);
   const [views, setViews] = useState({ india: "recommended", overseas: "all" });
   const [recent, setRecent] = useState(false);
   const region = includeOverseas ? "overseas" : "india";
@@ -1361,7 +1365,8 @@ function Finder({ data, run, busy, modal, setModal, action, nav }) {
     (job) =>
       job.region === region || (!includeOverseas && job.region === "mixed"),
   );
-  const view = views[region];
+  const viewKey = onlyUnstatedExperience ? `${region}-unstated` : region;
+  const view = views[viewKey] ?? "all";
   const suggestedCount = regionJobs.filter(
     (job) => job.job_fit.recommended,
   ).length;
@@ -1383,6 +1388,11 @@ function Finder({ data, run, busy, modal, setModal, action, nav }) {
   const jobs = regionJobs
     .filter((job) => {
       const training = job.job_fit.training;
+      const minimumExperience = job.experience_fit.minimum_months;
+      const experienceMatches = onlyUnstatedExperience
+        ? minimumExperience === null
+        : experienceMonths === null ||
+          (minimumExperience !== null && minimumExperience <= experienceMonths);
       return (
         (view === "all" ||
           (view === "recommended"
@@ -1400,9 +1410,7 @@ function Finder({ data, run, busy, modal, setModal, action, nav }) {
           (opportunityPath === "conditional" && training.path === "conditional") ||
           (opportunityPath === "trainee" && ["trainee", "apprenticeship"].includes(training.placement)) ||
           (opportunityPath === "internship" && job.kind === "internship")) &&
-        (experienceMonths === null ||
-          (job.experience_fit.minimum_months !== null &&
-            job.experience_fit.minimum_months <= experienceMonths)) &&
+        experienceMatches &&
         [job.title, job.location, job.company, job.kind]
           .join(" ")
           .toLowerCase()
@@ -1557,12 +1565,15 @@ function Finder({ data, run, busy, modal, setModal, action, nav }) {
               step="any"
               inputMode="decimal"
               value={experienceYears}
+              disabled={onlyUnstatedExperience}
               onChange={(event) => setExperienceYears(event.target.value)}
               placeholder="Any years"
               aria-describedby="opportunity-experience-help"
             />
             <small id="opportunity-experience-help">
-              Shows jobs with a stated minimum at or below this number.
+              {onlyUnstatedExperience
+                ? "The years filter is paused while viewing postings with no stated minimum."
+                : "Enter 0 for roles that explicitly accept zero experience. Leave blank for any minimum."}
             </small>
           </Field>
           <Field label="Training and hiring path">
@@ -1577,6 +1588,14 @@ function Finder({ data, run, busy, modal, setModal, action, nav }) {
           </Field>
         </div>
         <div className="filter-preferences">
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={onlyUnstatedExperience}
+              onChange={(event) => setOnlyUnstatedExperience(event.target.checked)}
+            />
+            Only unstated experience
+          </label>
           <label className="check">
             <input
               type="checkbox"
@@ -1622,7 +1641,7 @@ function Finder({ data, run, busy, modal, setModal, action, nav }) {
               aria-pressed={view === value}
               className={view === value ? "active" : ""}
               onClick={() =>
-                setViews((previous) => ({ ...previous, [region]: value }))
+                setViews((previous) => ({ ...previous, [viewKey]: value }))
               }
             >
               {label}
@@ -1644,7 +1663,9 @@ function Finder({ data, run, busy, modal, setModal, action, nav }) {
               </Button>
             }
           >
-            {regionJobs.length
+            {onlyUnstatedExperience
+              ? "No saved postings with an unstated minimum match these filters."
+              : regionJobs.length
               ? "Try changing the filters or check Needs review for listings with experience or evidence gaps."
               : includeOverseas
                 ? "No saved roles have a confirmed location outside India. Run discovery to check your job boards."

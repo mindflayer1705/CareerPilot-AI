@@ -369,6 +369,7 @@ class Matcher:
                             "evidence": [{"skill": skill, **evidence[skill]} for skill in matches[:12]],
                             "career_level": "Early career" if early_role else "Level unspecified",
                             "experience": eligibility_experience, "match_reason": match_reason, "required_degree": required_degree,
+                            "graduation_years": job_fit.graduation_years(job["description"]),
                             "training": job_fit.training_path(title, job["kind"], job["description"]),
                             "recommended": relevant and eligibility == "Eligible"}
         if eligibility_experience["senior_title"] or (eligibility_experience["minimum_months"] or 0) >= 24:

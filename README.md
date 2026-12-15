@@ -43,6 +43,8 @@ Use a single backend process. Its scheduler runs while your computer and the app
 
 ## Fresher training and hiring
 
+In **Opportunity Finder → Location and experience**, check **Only unstated experience** to browse saved postings without a required minimum, including postings that mention preferred experience. This filter starts in **All saved**. Enter `0` in **Experience years** to find postings that explicitly accept zero experience.
+
 In **Opportunity Finder**, use **Training and hiring path** to see employee roles with documented training, beginner training, trainee and apprenticeship programs, internships, or postings that mention possible full-time conversion. Open a posting to see the matching wording. A trainee title or training language alone does not establish employee status. CareerPilot expands early-career searches on SmartRecruiters and checks general engineering trainee programs for at least two skills backed by resume projects or work.
 
 Open **Search LinkedIn and other job portals** to run a direct search on LinkedIn, Naukri, Indeed India, Internshala, AICTE, or NATS. Use **Add opportunity** to save a listing and its description for fit analysis. These links open the external sites and do not automatically import results.

@@ -420,6 +420,28 @@ class WorkflowTest(unittest.TestCase):
         original = "Projects\n- Built dashboards\n- Built Python and SQL apps"
         self.assertEqual(tailor(original, "Python and SQL")[0].splitlines()[1], "- Built Python and SQL apps")
 
+    def test_experience_parser_distinguishes_unstated_zero_and_preferred(self):
+        experience = job_fit.experience_requirements
+        self.assertIsNone(experience("Build Python dashboards.")[0])
+        self.assertIsNone(experience("Up to 2 years of experience with Python.")[0])
+        self.assertEqual(experience("No prior work experience is required.")[0], 0)
+        self.assertEqual(experience("Freshers can apply.")[0], 0)
+        self.assertEqual(experience("AWS experience preferred.\n3 years of experience with Python.")[0], 36)
+        self.assertIsNone(experience("Preferred qualifications:\n2 years with SQL.")[0])
+        self.assertEqual(experience("Preferred qualifications:\n2 years with SQL.")[2], 24)
+        self.assertEqual(experience("Minimum qualifications:\n18 months with SQL.")[0], 18)
+        self.assertEqual(experience("Freshers can apply. Minimum 2 years of experience.")[0], 24)
+
+    def test_graduation_years_support_batch_wording_and_mixed_lists(self):
+        self.request("POST", "/settings", {"graduation": 2027})
+        blocked = self.request("POST", "/jobs", self.job("cohort") | {"description": "Open to 2026 batch only."})["id"]
+        jobs = self.request("GET", "/state")["jobs"]
+        job = next(item for item in jobs if item["id"] == blocked)
+        self.assertEqual(job["job_fit"]["graduation_years"], [2026])
+        self.assertIn("Graduation year needs review", job["eligibility"])
+        self.assertEqual(job_fit.graduation_years("Class of 2024, 2026–2028."), (2024, 2026, 2027, 2028))
+        self.assertTrue(job_fit.graduation_matches("Batch: 2027 or 2028.", 2027))
+
 
 if __name__ == "__main__":
     unittest.main()
