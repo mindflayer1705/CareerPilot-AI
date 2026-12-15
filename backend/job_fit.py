@@ -69,8 +69,16 @@ DURATION = re.compile(
 EXPERIENCE = re.compile(r"\b(experience|exp|background|working (?:with|as|in)|hands[ -]on|professional practice|building|developing|designing|managing|leading)\b", re.I)
 NO_EXPERIENCE = re.compile(
     r"\b(?:no (?:(?:prior|previous|professional|relevant|work|industry)\s+){0,3}experience(?:\s+is)?[ -]+(?:required|needed|necessary)"
-    r"|(?:prior|previous) (?:professional |work |industry )?experience (?:is )?not (?:required|needed|necessary)"
-    r"|freshers? (?:can apply|(?:are )?(?:welcome|encouraged|eligible)))\b", re.I,
+    r"|(?:(?:prior|previous|professional|work|industry) ){1,3}experience (?:is )?not (?:required|needed|necessary)"
+    r"|(?:freshers?|fresh graduates?) (?:only|(?:can|may) (?:also )?apply|(?:are )?(?:also )?(?:welcome|encouraged|eligible))"
+    r"|(?:hiring|open to|looking for|recruiting) (?:for )?(?:freshers?|fresh graduates?)"
+    r"|freshers? hiring|zero (?:years? of )?(?:prior |work )?experience required)\b"
+    r"|^\s*experience (?:is )?not (?:required|needed|necessary)\b", re.I | re.M,
+)
+FRESHER_EXCLUSION = re.compile(
+    r"\b(?:no freshers?|(?:not (?:open to|for|hiring)|excluding) freshers?"
+    r"|freshers? (?:(?:are |need |should |please )?not (?:eligible|welcome|apply|allowed|considered)|cannot apply))\b",
+    re.I,
 )
 EXPERIENCE_HEADING = re.compile(
     r"(?:requirements?|(?:minimum |basic |required |preferred |desired )?qualifications|"
@@ -93,10 +101,20 @@ def duration_label(months):
     return f"{years} year" + ("" if years == 1 else "s")
 
 
+def minimum_months(duration):
+    multiplier = 1 if duration["unit"].lower().startswith("month") else 12
+    return round(float(duration["lower"]) * multiplier)
+
+
 @lru_cache(maxsize=1024)
-def experience_requirements(description):
+def experience_requirements(description, title=""):
     required, preferred = [], []
     section = ""
+    # A title like "Python Developer (0–2 yrs)" can carry the only stated minimum.
+    for item in DURATION.finditer(title):
+        title_years = item["unit"].lower().startswith(("year", "yr"))
+        if (title_years and (item["upper"] or minimum_months(item) == 0)) or EXPERIENCE.search(title):
+            (preferred if PREFERRED.search(title) else required).append((minimum_months(item), title))
     for raw in re.split(r"\n|[;•●]|(?<!\d)\.(?=\s+[A-Z]|$)", description):
         clause = " ".join(raw.split()).strip(" -")
         if not clause:
@@ -122,14 +140,15 @@ def experience_requirements(description):
                 continue
             if re.search(r"\b(?:up to|at most|maximum(?: of)?|no more than)\s*$", clause[start:item.start()], re.I):
                 continue
-            months = round(float(item["lower"]) * (1 if item["unit"].lower().startswith("month") else 12))
+            months = minimum_months(item)
             # A qualifying preference applies to the duration nearest that wording.
             mandatory = bool(MANDATORY.search(fragment))
             optional = bool(re.search(r"\bnot (?:strictly )?required\b", fragment, re.I))
             optional = optional or ((bool(PREFERRED.search(fragment)) or section == "preferred") and not mandatory)
             (preferred if optional else required).append((months, clause[:220]))
 
-    explicit_none = NO_EXPERIENCE.search(description)
+    explicit_none = (NO_EXPERIENCE.search(description) or NO_EXPERIENCE.search(title)
+                     or re.search(r"\bfreshers?\b", title, re.I))
     if explicit_none and not required:
         required.append((0, explicit_none.group(0)))
     minimum, evidence = max(required, default=(None, ""), key=lambda item: item[0])
@@ -137,14 +156,26 @@ def experience_requirements(description):
     return minimum, evidence, preferred_months
 
 
+@lru_cache(maxsize=1024)
+def fresher_exclusion(title, description):
+    match = FRESHER_EXCLUSION.search(title) or FRESHER_EXCLUSION.search(description)
+    return match.group(0) if match else ""
+
+
 def experience(job, config):
-    minimum, evidence, preferred_months = experience_requirements(job["description"])
+    minimum, evidence, preferred_months = experience_requirements(job["description"], job["title"])
     candidate = config.get("experience_months", -1)
     entry = bool(EARLY_CAREER.search(config["experience"]))
     if candidate == -1:
         candidate = 0 if entry else None
     senior = bool(SENIOR_TITLE.search(job["title"]))
-    if minimum is not None and minimum > 0 and (candidate is None or candidate < minimum):
+    exclusion = fresher_exclusion(job["title"], job["description"])
+    if exclusion and minimum == 0:
+        minimum, evidence = None, exclusion
+    if exclusion and (entry or candidate == 0):
+        status, reason = "review", "The posting excludes freshers."
+        evidence = exclusion
+    elif minimum is not None and minimum > 0 and (candidate is None or candidate < minimum):
         status = "review"
         reason = "Add your relevant experience in Settings to compare." if candidate is None else (
             f"Posting asks for at least {duration_label(minimum)}. Your profile has {duration_label(candidate)}."
@@ -158,7 +189,8 @@ def experience(job, config):
     if preferred_months is not None:
         reason = f"{reason} {duration_label(preferred_months).capitalize()} preferred."
     return {"status": status, "summary": reason, "evidence": evidence, "minimum_months": minimum,
-            "preferred_months": preferred_months, "senior_title": senior}
+            "preferred_months": preferred_months, "senior_title": senior,
+            "accepts_freshers": minimum == 0 and not senior and not exclusion}
 
 
 @lru_cache(maxsize=1024)

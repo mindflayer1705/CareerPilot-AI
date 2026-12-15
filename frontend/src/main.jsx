@@ -1181,6 +1181,7 @@ function JobTable({ jobs, select, showFit = false }) {
         <thead>
           <tr>
             <th>Role</th>
+            {showFit && <th>Freshers</th>}
             <th>Location</th>
             {showFit && <th>Experience</th>}
             {showFit && <th>Requirements</th>}
@@ -1212,6 +1213,19 @@ function JobTable({ jobs, select, showFit = false }) {
                   </small>
                 )}
               </td>
+              {showFit && (
+                <td>
+                  {job.experience_fit.accepts_freshers ? (
+                    <Badge tone="mint">Yes · 0 years</Badge>
+                  ) : job.experience_fit.minimum_months > 0 ? (
+                    "Experience required"
+                  ) : job.experience_fit.status === "review" || job.experience_fit.senior_title ? (
+                    "Review"
+                  ) : (
+                    "Unstated"
+                  )}
+                </td>
+              )}
               <td>
                 {job.location || "Unspecified"}
                 {showFit && <small>{job.location_fit.mode_label}</small>}
@@ -1367,10 +1381,6 @@ function Finder({ data, run, busy, modal, setModal, action, nav }) {
   );
   const viewKey = onlyUnstatedExperience ? `${region}-unstated` : region;
   const view = views[viewKey] ?? "all";
-  const suggestedCount = regionJobs.filter(
-    (job) => job.job_fit.recommended,
-  ).length;
-  const reviewCount = regionJobs.length - suggestedCount;
   const [location, setLocation] = useState("");
   const [arrangement, setArrangement] = useState("");
   const [experienceYears, setExperienceYears] = useState("");
@@ -1385,38 +1395,40 @@ function Finder({ data, run, busy, modal, setModal, action, nav }) {
       .replaceAll("gurugram", "gurgaon");
   const lastDiscovery = data.last_discovery;
   const looking = data.discovery_running;
-  const jobs = regionJobs
-    .filter((job) => {
-      const training = job.job_fit.training;
-      const minimumExperience = job.experience_fit.minimum_months;
-      const experienceMatches = onlyUnstatedExperience
-        ? minimumExperience === null
-        : experienceMonths === null ||
-          (minimumExperience !== null && minimumExperience <= experienceMonths);
-      return (
-        (view === "all" ||
-          (view === "recommended"
-            ? job.job_fit.recommended
-            : !job.job_fit.recommended)) &&
-        (!recent || postingDate(job).recent) &&
-        (!location.trim() ||
-          normalizeLocation(job.location).includes(
-            normalizeLocation(location),
-          )) &&
-        (!arrangement || job.location_fit.mode === arrangement) &&
-        (!opportunityPath ||
-          (opportunityPath === "employee" && training.path === "employee" && training.training) ||
-          (opportunityPath === "beginner" && training.beginner_quote) ||
-          (opportunityPath === "conditional" && training.path === "conditional") ||
-          (opportunityPath === "trainee" && ["trainee", "apprenticeship"].includes(training.placement)) ||
-          (opportunityPath === "internship" && job.kind === "internship")) &&
-        experienceMatches &&
-        [job.title, job.location, job.company, job.kind]
-          .join(" ")
-          .toLowerCase()
-          .includes(search.toLowerCase())
-      );
-    })
+  const matchingJobs = regionJobs.filter((job) => {
+    const training = job.job_fit.training;
+    return (
+      (!recent || postingDate(job).recent) &&
+      (!location.trim() ||
+        normalizeLocation(job.location).includes(
+          normalizeLocation(location),
+        )) &&
+      (!arrangement || job.location_fit.mode === arrangement) &&
+      (!opportunityPath ||
+        (opportunityPath === "employee" && training.path === "employee" && training.training) ||
+        (opportunityPath === "beginner" && training.beginner_quote) ||
+        (opportunityPath === "conditional" && training.path === "conditional") ||
+        (opportunityPath === "trainee" && ["trainee", "apprenticeship"].includes(training.placement)) ||
+        (opportunityPath === "internship" && job.kind === "internship")) &&
+      [job.title, job.location, job.company, job.kind]
+        .join(" ")
+        .toLowerCase()
+        .includes(search.toLowerCase())
+    );
+  });
+  const fresherJobs = matchingJobs.filter((job) => job.experience_fit.accepts_freshers);
+  const filteredJobs = matchingJobs.filter((job) => {
+    const minimum = job.experience_fit.minimum_months;
+    if (onlyUnstatedExperience) return minimum === null;
+    return experienceMonths === null || (minimum !== null && minimum <= experienceMonths);
+  });
+  const jobViews = {
+    recommended: filteredJobs.filter((job) => job.job_fit.recommended),
+    freshers: fresherJobs,
+    review: filteredJobs.filter((job) => !job.job_fit.recommended),
+    all: filteredJobs,
+  };
+  const jobs = jobViews[view]
     .sort(
       (a, b) =>
         Number(b.job_fit.recommended) - Number(a.job_fit.recommended) ||
@@ -1631,8 +1643,9 @@ function Finder({ data, run, busy, modal, setModal, action, nav }) {
       >
         <div className="tabs" aria-label="Opportunity views">
           {[
-            ["recommended", `Recommended (${suggestedCount})`],
-            ["review", `Needs review (${reviewCount})`],
+            ["recommended", `Recommended (${jobViews.recommended.length})`],
+            ["freshers", `Freshers (${fresherJobs.length})`],
+            ["review", `Needs review (${jobViews.review.length})`],
             ["all", "All saved"],
           ].map(([value, label]) => (
             <button
@@ -1640,9 +1653,11 @@ function Finder({ data, run, busy, modal, setModal, action, nav }) {
               key={value}
               aria-pressed={view === value}
               className={view === value ? "active" : ""}
-              onClick={() =>
-                setViews((previous) => ({ ...previous, [viewKey]: value }))
-              }
+              onClick={() => {
+                if (value === "freshers") setOnlyUnstatedExperience(false);
+                const key = value === "freshers" ? region : viewKey;
+                setViews((previous) => ({ ...previous, [key]: value }));
+              }}
             >
               {label}
             </button>
@@ -1663,7 +1678,9 @@ function Finder({ data, run, busy, modal, setModal, action, nav }) {
               </Button>
             }
           >
-            {onlyUnstatedExperience
+            {view === "freshers"
+              ? "No saved jobs matching these filters explicitly welcome freshers or accept zero years of experience."
+              : onlyUnstatedExperience
               ? "No saved postings with an unstated minimum match these filters."
               : regionJobs.length
               ? "Try changing the filters or check Needs review for listings with experience or evidence gaps."

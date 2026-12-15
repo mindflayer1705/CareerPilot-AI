@@ -43,6 +43,8 @@ Use a single backend process. Its scheduler runs while your computer and the app
 
 ## Fresher training and hiring
 
+In **Opportunity Finder**, select **Freshers** to show listings that welcome freshers or accept zero years of experience, including ranges like 0–2 years. The Freshers column shows the result alongside each job. Check the job details for the original wording and any other eligibility requirements. Senior titles, explicit exclusions and mandatory experience above zero take precedence over fresher wording.
+
 In **Opportunity Finder → Location and experience**, check **Only unstated experience** to browse saved postings without a required minimum, including postings that mention preferred experience. This filter starts in **All saved**. Enter `0` in **Experience years** to find postings that explicitly accept zero experience.
 
 In **Opportunity Finder**, use **Training and hiring path** to see employee roles with documented training, beginner training, trainee and apprenticeship programs, internships, or postings that mention possible full-time conversion. Open a posting to see the matching wording. A trainee title or training language alone does not establish employee status. CareerPilot expands early-career searches on SmartRecruiters and checks general engineering trainee programs for at least two skills backed by resume projects or work.

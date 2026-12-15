@@ -432,6 +432,33 @@ class WorkflowTest(unittest.TestCase):
         self.assertEqual(experience("Minimum qualifications:\n18 months with SQL.")[0], 18)
         self.assertEqual(experience("Freshers can apply. Minimum 2 years of experience.")[0], 24)
 
+    def test_freshers_column_uses_posting_evidence_and_checks_conflicts(self):
+        self.request("POST", "/settings", {"experience_months": 0})
+        cases = [
+            ("Python Developer (Fresher)", "SQL is useful.", True),
+            ("Data Analyst (0–2 yrs)", "Build SQL reports.", True),
+            ("Data Analyst", "Hiring freshers. One month of training.", True),
+            ("Software Engineer", "Experience: 0 to 1 years.", True),
+            ("Python Intern", "Freshers may also apply. 2 years of experience preferred.", True),
+            ("Analytics Intern", "Six-month internship.", False),
+            ("Software Developer", "No freshers. 0-2 years of experience.", False),
+            ("Data Analyst - Freshers", "Minimum 1 year of professional experience required.", False),
+            ("Data Analyst (2–4 years)", "Freshers welcome.", False),
+            ("Senior Python Developer", "No prior experience required.", False),
+            ("Junior Developer", "React experience not required.", False),
+        ]
+        for index, (title, description, _) in enumerate(cases):
+            self.request("POST", "/jobs", self.job(str(index)) | {"title": title, "description": description})
+        jobs = self.request("GET", "/state")["jobs"]
+        self.assertEqual(len(jobs), len(cases))
+        for job in jobs:
+            expected = cases[int(job["url"].rsplit("/", 1)[-1])][2]
+            fit = job["experience_fit"]
+            self.assertIs(fit["accepts_freshers"], expected, job["title"])
+            if expected:
+                self.assertEqual(fit["minimum_months"], 0)
+                self.assertTrue(fit["evidence"])
+
     def test_graduation_years_support_batch_wording_and_mixed_lists(self):
         self.request("POST", "/settings", {"graduation": 2027})
         blocked = self.request("POST", "/jobs", self.job("cohort") | {"description": "Open to 2026 batch only."})["id"]
