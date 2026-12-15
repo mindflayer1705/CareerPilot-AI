@@ -436,6 +436,8 @@ class WorkflowTest(unittest.TestCase):
         self.request("POST", "/settings", {"experience_months": 0})
         cases = [
             ("Python Developer (Fresher)", "SQL is useful.", True),
+            ("Software Engineer, New Grad", "No more than 18 months of professional experience.", True),
+            ("Software Engineer, New Grad", "Minimum 6 months of experience. At most 2 years of experience.", False),
             ("Data Analyst (0–2 yrs)", "Build SQL reports.", True),
             ("Data Analyst", "Hiring freshers. One month of training.", True),
             ("Software Engineer", "Experience: 0 to 1 years.", True),

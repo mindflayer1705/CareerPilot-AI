@@ -80,6 +80,8 @@ FRESHER_EXCLUSION = re.compile(
     r"|freshers? (?:(?:are |need |should |please )?not (?:eligible|welcome|apply|allowed|considered)|cannot apply))\b",
     re.I,
 )
+EXPERIENCE_CAP = re.compile(r"\b(?:up to|at most|maximum(?: of)?|no more than)\s*$", re.I)
+NEW_GRAD = re.compile(r"\b(?:new|fresh|recent)[ -]grad(?:uate)?s?\b", re.I)
 EXPERIENCE_HEADING = re.compile(
     r"(?:requirements?|(?:minimum |basic |required |preferred |desired )?qualifications|"
     r"(?:minimum |required |preferred |desired )?experience(?: required| preferred)?|"
@@ -110,6 +112,7 @@ def minimum_months(duration):
 def experience_requirements(description, title=""):
     required, preferred = [], []
     section = ""
+    graduate_title = NEW_GRAD.search(title)
     # A title like "Python Developer (0–2 yrs)" can carry the only stated minimum.
     for item in DURATION.finditer(title):
         title_years = item["unit"].lower().startswith(("year", "yr"))
@@ -138,7 +141,9 @@ def experience_requirements(description, title=""):
                 continue
             if re.search(r"\b(?:we have|our company|company has|in business|were founded)\b", nearby, re.I):
                 continue
-            if re.search(r"\b(?:up to|at most|maximum(?: of)?|no more than)\s*$", clause[start:item.start()], re.I):
+            if EXPERIENCE_CAP.search(clause[start:item.start()]):
+                if graduate_title or NEW_GRAD.search(clause):
+                    required.append((0, clause[:220]))
                 continue
             months = minimum_months(item)
             # A qualifying preference applies to the duration nearest that wording.
