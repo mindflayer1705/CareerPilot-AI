@@ -1,0 +1,68 @@
+"""Build a public, résumé-free fallback index. From project root: python -m tools.job_catalog"""
+import json
+import os
+import pathlib
+from datetime import datetime, timezone
+from concurrent.futures import ThreadPoolExecutor
+from backend import discovery as d, job_fit as fit
+import httpx
+
+root = pathlib.Path(__file__).resolve().parents[1] / 'docs'
+feeds = json.loads((root/'feeds.json').read_text())
+cache = os.getenv('CAREERPILOT_FEEDS')
+def fetch(board):
+    try:
+        if cache:
+            data=json.loads((pathlib.Path(cache)/(board+'.json')).read_text())
+        else:
+            data=httpx.get(feeds[board], timeout=30).raise_for_status().json()
+        return list(records(board,data))
+    except (ValueError, KeyError, OSError, httpx.HTTPError) as exc:
+        print('Skipped', board, str(exc)[:120])
+        return []
+
+def records(board,data):
+    provider,name=board.split('_',1)
+    if provider=='s':
+        for x in data['content']:
+            if x['location'].get('country')!='in':continue
+            yield dict(board=board,title=x['name'],company=x['company']['name'],location=(x['location'].get('city') or 'India')+', India',
+                       url='https://jobs.smartrecruiters.com/'+name+'/'+x['id'],date=x['releasedDate'][:10],level=x.get('experienceLevel',{}).get('label',''),skills=[],india=True)
+        return
+    for x in (data if provider=='l' else data['jobs']):
+        if provider=='l':
+            cat=x.get('categories',{})
+            title=x['text']
+            loc=' / '.join(filter(None,cat.get('allLocations') or [cat.get('location')]))
+            url=x['hostedUrl']
+            date=d.source_date(x.get('createdAt'))
+            body=x.get('descriptionPlain','')+'\n'+'\n'.join(d.agents.clean_html(a['content']) for a in x.get('lists',[]))
+        elif provider=='g':
+            title,loc,url=x['title'],x['location']['name'],x['absolute_url']
+            date=x.get('first_published') or ''
+            body=d.agents.clean_html(x.get('content',''))
+        else:
+            if not x.get('isListed',True): continue
+            title,loc,url=x['title'],x.get('location',''),x['jobUrl']
+            date=x.get('publishedAt','')
+            body=x.get('descriptionPlain','') or ''
+        region=fit.opportunity_region(dict(location=loc,title=title))
+        if region=='unknown' or not url.startswith('https://'):continue
+        india=region in ('india','mixed')
+        if not india and fit.SENIOR_TITLE.search(title): continue
+        m,evidence,_=fit.experience_requirements(body,title)
+        if m==0 and fit.fresher_exclusion(title,body):continue
+        if not india and m and m>36:continue
+        training=fit.training_path(title,'',body)
+        company={'razorpaysoftwareprivatelimited':'Razorpay','sentinellabs':'SentinelOne','fampay':'Fam','cred':'CRED','ion':'ION','inmobi':'InMobi','g2':'G2','mongodb':'MongoDB','towerresearchcapital':'Tower Research Capital'}.get(name,name.capitalize())
+        yield dict(board=board,title=title,company=company,location=loc,url=url,date=date[:10],india=india,
+                   skills=sorted(d.skills_in(title+' '+body)),months=m,training=training['training'],years=sorted(fit.graduation_years(body)))
+if __name__=='__main__':
+    with ThreadPoolExecutor(5) as pool:
+        jobs={j['url']:j for batch in pool.map(fetch,feeds) for j in batch}
+    if len(jobs)<100:raise RuntimeError('Too few job boards responded. Keeping previous catalog.')
+    data=dict(asof=datetime.now(timezone.utc).isoformat(),jobs=list(jobs.values()))
+    rules=dict(skills=d.ROLE_SKILLS,aliases=d.SKILL_ALIASES,titles=d.ROLE_ALIASES,cities=fit.INDIA_LOCATIONS)
+    for file,content in [('catalog',data),('rules',rules)]:
+        (root/(file+'.json')).write_text(json.dumps(content,separators=(',',':'),ensure_ascii=False),encoding='utf-8')
+    print(len(jobs),'unique roles.',sum(j['india'] for j in jobs.values()),'in India.')

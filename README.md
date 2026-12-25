@@ -61,7 +61,7 @@ CareerPilot can look up publicly indexed first-person posts through Hacker News 
 
 Use **Switch candidate** at the bottom of the sidebar to create, rename or change profiles. A new profile starts with its own blank resume and preferences. Resumes, jobs, outreach, contacts and Gmail authorization are stored separately for each profile. Switching pauses the profile you leave, and scheduled work runs only for the active profile.
 
-Each computer has its own local workspace. To move an existing workspace, stop CareerPilot on both systems and copy the project’s `data/` directory (or your configured `CAREERPILOT_DATA` directory) to the new installation. A copied Gmail token grants access to its account. Copy it only between devices authorized to use that account, or reconnect Gmail on the new device. The public GitHub Pages site hosts setup instructions and links to the source.
+Each computer has its own local workspace. To move an existing workspace, stop CareerPilot on both systems and copy the project’s `data/` directory (or your configured `CAREERPILOT_DATA` directory) to the new installation. A copied Gmail token grants access to its account. Copy it only between devices authorized to use that account, or reconnect Gmail on the new device. The browser job finder in docs/ is separate from the local application and its private workspace.
 
 ## Connect Gmail
 
@@ -103,6 +103,16 @@ npm --prefix frontend run build
 For frontend development, run FastAPI on port 8765 and use `npm --prefix frontend run dev`. The Vite server forwards API requests to FastAPI. The production frontend is served directly by FastAPI after a build.
 
 
-## Publish the project page
+## Public résumé matcher
 
-In the GitHub repository, open **Settings → Pages**. Choose **Deploy from a branch**, select **main** and **/docs**, then save. The public page contains setup instructions and a source download link. The executable application runs on localhost on each installed computer.
+[Open the public job finder](https://careerpilot-job-finder.sedatequail64.chatgpt.site/). The static app runs from `docs/` with no API keys or database. Do not deploy the project root or any local user files.
+
+Visitors can select PDF, DOCX or TXT files, or paste text. Extraction and keyword matching run in the browser. The site contacts public employer boards for listings. The optional external search links use a role and location. Scanned PDFs need a text version. Match labels are estimates and employer requirements take precedence.
+
+Run `node --test tests/public-finder.test.mjs` to check the matcher. With the Python dependencies installed, `python -m tools.job_catalog` rebuilds the dated job index and matching rules. Recheck the hand-picked roles in `docs/spotlight.json` before refreshing the catalogue. These are shown for ten days after a build. The main snapshot expires after 21 days. The browser checks a selection of live employer feeds after one day. **Refresh jobs** requests all listed boards. Network availability and employer permissions affect coverage.
+
+To run locally without the dashboard, serve the directory with `python -m http.server 8088 --directory docs --bind 127.0.0.1` and open http://127.0.0.1:8088/.
+
+For updates, change `docs/`, test the site, commit to main and republish the same directory to the current public Site. GitHub commits alone do not update the Sites deployment. For a separate deployment on GitHub Pages, enable Pages for this repository using main and /docs or the Pages workflow. GitHub Free requires a public repository. Keep private configuration and local data out of the published folder.
+
+The vendored browser dependencies are PDF.js 5.4.624 (Apache 2.0) and fflate 0.8.2 (MIT). Their licenses are in `docs/vendor/`.

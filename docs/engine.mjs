@@ -1,0 +1,69 @@
+const escapeRE=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')
+const words=s=>String(s).toLowerCase().replace(/bengaluru/g,'bangalore').replace(/gurugram/g,'gurgaon').replace(/[-_/]+/g,' ')
+const early=/\b(intern(ship)?|trainee|apprentice(ship)?|entry.level|junior|freshers?|new grad|graduate|campus|202[6-9] leadership)\b/i
+const senior=/\b(staff|principal|sr|senior|director|lead|vp|manager|head|ii|iii|iv|architect|executive director)\b/i
+export const isSenior=j=>senior.test(j.title)||/mid.senior|director|executive/i.test(j.level||'')
+export const intern=j=>/\bintern(ship)?\b/i.test(j.title+' '+(j.level||''))
+export const trainee=j=>j.training||/\b(trainee|apprentice(ship)?)\b/i.test(j.title)
+export const starter=j=>!isSenior(j)&&!j.months&&(j.months===0||early.test(j.title+' '+(j.level||'')))
+export function matcher(rules){
+ const {skills,aliases,titles,cities}=rules
+ Object.assign(skills,{'Business Analyst':['business analysis','business intelligence','excel','sql','power bi','dashboards','sap'],'Product Analyst':['product analytics','data analysis','sql','a/b testing','excel'],'AI Engineer':['artificial intelligence','machine learning','deep learning','generative ai','nlp'],'Research Analyst':['research','financial analysis','statistics','data analysis']})
+ Object.assign(aliases,{'ms excel':'excel','powerbi':'power bi','data analytics':'data analysis','dashboard':'dashboards','ml':'machine learning','ai':'artificial intelligence','js':'javascript','springboot':'spring boot','sklearn':'scikit-learn','react.js':'react'})
+ const patterns=Object.entries(skills).map(([role,terms])=>[role,terms,new RegExp('(?:^|[^a-z])(?:'+(titles[role]||escapeRE(role))+'|'+escapeRE(role)+')(?![a-z])','i')])
+ const vocab=[...new Set([...Object.values(skills).flat(),...Object.keys(aliases)])].sort((a,b)=>b.length-a.length)
+ const lexicon=new RegExp('(?<![a-z0-9+#])('+vocab.map(escapeRE).join('|')+')(?![a-z0-9+#])','gi')
+ const india=new RegExp('\\b(?:india|bengaluru|gurugram|'+cities.map(escapeRE).join('|')+')\\b','i')
+ const detect=text=>[...new Set(Array.from(text.toLowerCase().matchAll(lexicon),m=>aliases[m[0]]||m[0]))]
+ function analyze(text){
+  const found=detect(text),roles=[]
+  for(const [name,terms,regex] of patterns){
+   const n=terms.filter(x=>found.includes(x)).length
+   if(regex.test(text)||n>=2)roles.push([name,n+(regex.test(text)?4:0)])
+  }
+  const year=Number(text.match(/(?:graduat\w*|class of|expected|batch|b\.?\s?tech|b\.e\b|bachelor)[^\n]{0,60}?\b(20[2-3]\d)\b/i)?.[1])
+  const years=text.match(/\b(\d{1,2}(?:\.\d)?)\+?\s*(?:years?|yrs?)\s+(?:of\s+)?(?:professional |work |relevant )?experience/i)
+  const beginner=!years&&(/\b(fresher|final.year student|new grad|entry.level)\b/i.test(text)||year>=new Date().getFullYear())
+  return {found,roles:roles.sort((a,b)=>b[1]-a[1]).map(x=>x[0]).slice(0,5),year,years:years?Number(years[1]):beginner?0:''}
+ }
+ function score(j,profile){
+  const titleSkills=detect(j.title)
+  const shared=profile.found.filter(x=>j.skills.includes(x)||titleSkills.includes(x))
+  const role=patterns.find(([name,,rx])=>profile.roles.includes(name)&&rx.test(j.title))
+  const strong=shared.filter(x=>!['git','excel','research','html','css','sql'].includes(x))
+  let points=(role?10:0)+shared.length*2+titleSkills.filter(x=>shared.includes(x)).length*3
+  if(!role&&!titleSkills.some(x=>shared.includes(x))&&shared.length<2&&!strong.length)points=0
+  return {points,shared,role:role?.[0]}
+ }
+ function filter(jobs,p,f){
+  const q=words(f.search.trim()),city=words(f.city.trim())
+  const rows=[]
+  for(const j of jobs){
+   if(!f.world&&!j.india||city&&!words(j.location).includes(city))continue
+   if(q&&!words([j.company,j.title,...j.skills].join(' ')).includes(q))continue
+   if(f.years!==''&&(j.months>Number(f.years)*12||Number(f.years)===0&&isSenior(j)))continue
+   if(p?.year&&j.years?.length&&!j.years.includes(p.year))continue
+   if(f.type==='zero'&&(j.months!==0||isSenior(j))||f.type==='starter'&&!starter(j)||f.type==='intern'&&!intern(j)||f.type==='train'&&!trainee(j)||f.type==='unknown'&&j.months!=null)continue
+   const result=p?score(j,p):{points:0,shared:[]}
+   if(p&&!result.points)continue
+   rows.push({j,...result,rank:result.points+(starter(j)&&(p?.years===0||!p)?12:0)+(j.months===0?2:0)})
+  }
+  return rows.sort((a,b)=>b.rank-a.rank||(b.j.date||'').localeCompare(a.j.date||''))
+ }
+ function normalize(board,data){
+  const source=board[0],name=board.slice(2)
+  return (data.content||data.jobs||data).flatMap(x=>{
+   const smart=source==='s',lever=source==='l',green=source==='g'
+   const title=x.name||x.text||x.title
+   const location=smart?[x.location.city,'India'].filter(Boolean).join(', '):lever?(x.categories?.allLocations||[x.categories?.location]).join(' / '):green?x.location.name:x.location
+   const url=smart?'https://jobs.smartrecruiters.com/'+name+'/'+x.id:x.hostedUrl||x.absolute_url||x.jobUrl
+   if(!title||!location||!/^https:\/\//.test(url)||x.isListed===false||smart&&x.location.country!=='in')return []
+   const body=(lever?[x.descriptionPlain,...(x.lists||[]).map(l=>l.content)].join(' '):x.descriptionPlain||x.content||'').replace(/&lt;.*?&gt;|<[^>]+>|&nbsp;/g,' ')
+   const exp=[...body.matchAll(/\b(\d{1,2})\+?\s*(?:[-–]\s*\d+)?\s*(?:years?|yrs?)\s+(?:of\s+)?(?:professional |relevant |work )?experience/gi)].map(m=>Number(m[1])*12)
+   const months=exp.length?Math.max(...exp):/\b(no (?:prior )?experience required|freshers? welcome)\b/i.test(body)?0:null
+   const date=x.releasedDate||x.first_published||x.publishedAt||x.createdAt
+   return [{board,title,location,url,company:x.company?.name||name[0].toUpperCase()+name.slice(1),india:smart||india.test(location),date:date?new Date(date).toISOString().slice(0,10):'',skills:detect(title+' '+body),months,level:x.experienceLevel?.label,training:/structured training|training provided|on.the.job training/i.test(body)}]
+  })
+ }
+ return {analyze,filter,normalize}
+}

@@ -1,0 +1,155 @@
+[
+ {
+  "board": "direct",
+  "company": "Bank of America",
+  "title": "Software Engineer",
+  "location": "Chennai / Hyderabad / Mumbai / Gurugram / Gandhinagar",
+  "url": "https://careers.bankofamerica.com/en-us/job-detail/26045561/software-engineer-multiple-locations",
+  "india": true,
+  "skills": [
+   "python",
+   "java",
+   "excel",
+   "c++",
+   "c#",
+   "software development"
+  ],
+  "months": 0,
+  "note": "2027 graduates only. Check branch, marks and backlogs.",
+  "years": [
+   2027
+  ],
+  "training": false,
+  "date": ""
+ },
+ {
+  "board": "direct",
+  "company": "Citi",
+  "title": "Client Research Associate \u00b7 APAC 2027",
+  "location": "Mumbai",
+  "url": "https://jobs.citi.com/job/mumbai/client-research-full-time-associate-mumbai-india-apac-2027/287/104331624016",
+  "india": true,
+  "skills": [
+   "financial analysis",
+   "research"
+  ],
+  "months": null,
+  "note": "Graduation between January and May 2027.",
+  "years": [
+   2027
+  ],
+  "training": true,
+  "date": ""
+ },
+ {
+  "board": "direct",
+  "company": "JASP Labs",
+  "title": "Data Analyst Trainee",
+  "location": "Visakhapatnam",
+  "url": "https://jasplabs.com/careers/",
+  "india": true,
+  "skills": [
+   "sql",
+   "etl",
+   "dashboards",
+   "data analysis"
+  ],
+  "months": 0,
+  "note": "Four months of training followed by a two-year commitment.",
+  "years": [],
+  "training": true,
+  "date": ""
+ },
+ {
+  "board": "direct",
+  "company": "SSR Fintech",
+  "title": "Trainee Consultant \u00b7 SAP EPM Solutions",
+  "location": "Bengaluru / Bhopal",
+  "url": "https://www.ssrfintech.com/careers/apply/9",
+  "india": true,
+  "skills": [
+   "sap",
+   "financial analysis",
+   "budgeting",
+   "forecasting"
+  ],
+  "months": 0,
+  "note": "Fresh graduates. Confirm joining date.",
+  "years": [],
+  "training": true,
+  "date": ""
+ },
+ {
+  "board": "direct",
+  "company": "SSR Fintech",
+  "title": "Trainee Consultant \u00b7 Data & Analytics",
+  "location": "Bengaluru / Bhopal",
+  "url": "https://www.ssrfintech.com/careers/apply/10",
+  "india": true,
+  "skills": [
+   "sap",
+   "data analysis",
+   "data engineering"
+  ],
+  "months": null,
+  "note": "Entry-level project work. Confirm eligibility.",
+  "years": [],
+  "training": false,
+  "date": ""
+ },
+ {
+  "board": "direct",
+  "company": "CIS",
+  "title": "AI-First Trainee Software Engineer",
+  "location": "Indore",
+  "url": "https://career.cisin.com/job/trainee-software-developers",
+  "india": true,
+  "skills": [
+   "python",
+   "java",
+   "git",
+   "software development"
+  ],
+  "months": 0,
+  "note": "Campus drive. Check graduating batch and branch.",
+  "years": [],
+  "training": true,
+  "date": "2026-12-18"
+ },
+ {
+  "board": "direct",
+  "company": "CIS",
+  "title": "Business & AI Product Analyst Intern",
+  "location": "Indore",
+  "url": "https://career.cisin.com/job/business-analyst-intern-jobs",
+  "india": true,
+  "skills": [
+   "business analysis",
+   "data analysis",
+   "excel"
+  ],
+  "months": 0,
+  "note": "Final-year students or recent graduates. Full-time internship.",
+  "years": [],
+  "training": true,
+  "date": "2026-12-18"
+ },
+ {
+  "board": "direct",
+  "company": "CIS",
+  "title": "AI-Augmented QA & Test Automation Intern",
+  "location": "Indore",
+  "url": "https://career.cisin.com/job/qa-internship-jobs",
+  "india": true,
+  "skills": [
+   "test automation",
+   "manual testing",
+   "quality assurance"
+  ],
+  "months": 0,
+  "note": "Final-year students or recent graduates. Check degree requirements.",
+  "years": [],
+  "training": false,
+  "date": "2026-12-18"
+ }
+]
