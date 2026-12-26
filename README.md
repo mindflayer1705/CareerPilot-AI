@@ -103,9 +103,13 @@ npm --prefix frontend run build
 For frontend development, run FastAPI on port 8765 and use `npm --prefix frontend run dev`. The Vite server forwards API requests to FastAPI. The production frontend is served directly by FastAPI after a build.
 
 
-## Public résumé matcher
+## Standalone CareerPilot website
 
-[Open the public job finder](https://careerpilot-job-finder.sedatequail64.chatgpt.site/). The static app runs from `docs/` with no API keys or database. Do not deploy the project root or any local user files.
+Publish only `docs/`. Under GitHub Settings → Pages, select Deploy from a branch → main → /docs and save. GitHub Free requires a public repository for Pages. Changes pushed to that folder republish automatically once enabled. The separate Pages workflow is an alternative for Actions deployments. Keep secrets and local user files outside the published directory.
+
+Guest mode keeps résumés, drafts, answers and application status in this tab. Export the tracker before closing. For accounts, Google login, private cloud storage and owner statistics follow [Supabase setup](supabase/README.md). Administrators can see membership and usage totals. Passwords are handled by the authentication provider.
+
+Open an application to review suggested text and reuse answers. Drafts use browser AI where supported and templates otherwise. The [optional Chrome extension](extension/README.md) helps fill supported fields. Check all details and submit on the employer site yourself. The live visualization shows browser events for the rules-based matcher. The Python dashboard above remains a separate local application.
 
 Visitors can select PDF, DOCX or TXT files, or paste text. Extraction and keyword matching run in the browser. The site contacts public employer boards for listings. The optional external search links use a role and location. Scanned PDFs need a text version. Match labels are estimates and employer requirements take precedence.
 
@@ -113,6 +117,6 @@ Run `node --test tests/public-finder.test.mjs` to check the matcher. With the Py
 
 To run locally without the dashboard, serve the directory with `python -m http.server 8088 --directory docs --bind 127.0.0.1` and open http://127.0.0.1:8088/.
 
-For updates, change `docs/`, test the site, commit to main and republish the same directory to the current public Site. GitHub commits alone do not update the Sites deployment. For a separate deployment on GitHub Pages, enable Pages for this repository using main and /docs or the Pages workflow. GitHub Free requires a public repository. Keep private configuration and local data out of the published folder.
+Run all browser logic tests with `node --test tests/*.test.mjs`. Rebuild the extension download with `python tools/package_extension.py`.
 
-The vendored browser dependencies are PDF.js 5.4.624 (Apache 2.0) and fflate 0.8.2 (MIT). Their licenses are in `docs/vendor/`.
+Fonts are Manrope and Instrument Serif. Icons use Lucide. Background photography comes from Unsplash ([1](https://images.unsplash.com/photo-1469474968028-56623f02e42e), [2](https://images.unsplash.com/photo-1500534314209-a25ddb2bd429), [3](https://images.unsplash.com/photo-1518837695005-2083093ee35b), [4](https://images.unsplash.com/photo-1519681393784-d120267933ba)). Browser dependency licenses including PDF.js, fflate and Supabase Auth are in `docs/vendor/`.

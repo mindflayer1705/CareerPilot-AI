@@ -1,0 +1,9 @@
+{
+  "manifest_version": 3,
+  "name": "CareerPilot Fill",
+  "version": "1.0.0",
+  "description": "Review saved answers and fill selected fields on one application page at a time. You submit the form.",
+  "permissions": ["activeTab", "scripting", "storage", "alarms"],
+  "action": {"default_popup": "popup.html", "default_title": "CareerPilot Fill"},
+  "background": {"service_worker": "cleanup.js"}
+}

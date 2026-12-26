@@ -1,0 +1,304 @@
+import { accountConfig } from './config.mjs'
+
+const GUEST_KEY = 'careerpilot.guest.v1'
+const MAX_STATE = 4 * 1024 * 1024
+
+function element(tag, text = '', className = '') {
+  const node = document.createElement(tag)
+  node.textContent = text
+  if (className) node.className = className
+  return node
+}
+
+function publicConfig(config) {
+  try {
+    const url = new URL(config.supabaseUrl)
+    if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash) return false
+    if (/^sb_publishable_[\w-]+$/.test(config.publishableKey)) return true
+    const payload = config.publishableKey.split('.')[1]
+    return JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/'))).role === 'anon'
+  } catch { return false }
+}
+
+export async function initAccounts({onChange = () => {}} = {}) {
+  const configured = publicConfig(accountConfig)
+  const base = accountConfig.supabaseUrl.replace(/\/$/, '')
+  const key = accountConfig.publishableKey
+  let auth, user = null, isAdmin = false, revision = null, identity = 0, initialized = false, queue = Promise.resolve()
+  let recovery = false, mode = 'login', view = 0, guestMemory = null
+  let authError = ''
+  const dialog = element('dialog', '', 'cp-account')
+  dialog.setAttribute('aria-labelledby', 'cp-account-title')
+  document.body.append(dialog)
+  const originPage = new URL(location.pathname, location.origin).href
+  const recoverUrl = new URL(originPage)
+  recoverUrl.searchParams.set('cp-auth', 'recovery')
+  const recoveryLink = new URL(location.href).searchParams.get('cp-auth') === 'recovery'
+
+  function action(title, run, primary = false) {
+    const button = element('button', title, primary ? 'cp-primary' : 'cp-action')
+    button.type = 'button'
+    button.onclick = run
+    return button
+  }
+
+  function shell(title, description) {
+    const stamp = ++view
+    const body = element('section', '', 'cp-body')
+    const heading = element('h2', title)
+    heading.id = 'cp-account-title'
+    const top = element('div', '', 'cp-heading')
+    const close = action('Close', () => dialog.close())
+    close.setAttribute('aria-label', 'Close account dialog')
+    top.append(heading, close)
+    body.append(top)
+    if (description) body.append(element('p', description, 'cp-intro'))
+    const status = element('p', '', 'cp-status')
+    status.setAttribute('role', 'status')
+    body.append(status)
+    dialog.replaceChildren(body)
+    if (!dialog.open) dialog.showModal()
+    return {body, status, stamp}
+  }
+
+  async function request(path, uid, init = {}) {
+    if (!auth || !uid || user?.id !== uid) throw Error('Account changed. Reopen the workspace.')
+    const epoch = identity
+    const {data, error} = await auth.getSession()
+    if (epoch !== identity || error || !data.session || data.session.user.id !== uid || user?.id !== uid)
+      throw Error('Your session expired. Please sign in again.')
+    const response = await fetch(base + '/rest/v1/' + path, {
+      ...init,
+      headers: {apikey:key, Authorization:'Bearer ' + data.session.access_token,
+                'Content-Type':'application/json', ...init.headers},
+      credentials: 'omit', referrerPolicy:'no-referrer', signal:AbortSignal.timeout(20000)
+    })
+    const result = await response.json().catch(() => null)
+    if (epoch !== identity || user?.id !== uid) throw Error('Account changed. Reopen the workspace.')
+    if (!response.ok) {
+      if (response.status === 409 || result?.code === '23505')
+        throw Error('Another tab updated your workspace. Reload before editing again.')
+      if (response.status === 401 || response.status === 403)
+        throw Error('Account access was denied. Check your session and try again.')
+      throw Error('Cloud storage is unavailable. Your changes could not be synced.')
+    }
+    return result
+  }
+
+  function changeIdentity(next) {
+    const id = next?.id ?? null
+    if (id === (user?.id ?? null)) return false
+    user = next ? {id, email:next.email ?? ''} : null
+    revision = null
+    identity++
+    isAdmin = false
+    return true
+  }
+
+  async function checkAdmin() {
+    const uid = user?.id
+    if (!uid) return
+    try {
+      const rows = await request('careerpilot_admins?select=user_id&user_id=eq.' + encodeURIComponent(uid), uid)
+      if (uid === user?.id) isAdmin = rows?.length === 1
+    } catch { if (uid === user?.id) isAdmin = false }
+  }
+
+  async function synchronizeUser(next) {
+    if (!changeIdentity(next)) return
+    const epoch = identity
+    if (dialog.open && !recovery) open()
+    // Let the host clear the previous view before storage or role lookups.
+    const update = Promise.resolve(onChange())
+    await Promise.all([update, checkAdmin()])
+    if (epoch !== identity) return
+    if (dialog.open && !recovery) open()
+    document.dispatchEvent(new Event('careerpilot:account-permissions'))
+  }
+
+  if (configured) {
+    try {
+      const {GoTrueClient} = await import('./vendor/supabase-auth.mjs')
+      auth = new GoTrueClient({
+        url: base + '/auth/v1', headers: {apikey:key, Authorization:'Bearer ' + key},
+        storageKey: 'careerpilot.auth.' + new URL(base).hostname,
+        persistSession:true, autoRefreshToken:true, detectSessionInUrl:true, flowType:'pkce'
+      })
+      auth.onAuthStateChange((event, session) => {
+        if (event === 'PASSWORD_RECOVERY') recovery = true
+        if (!initialized) return
+        // The SDK holds its session lock while invoking listeners.
+        setTimeout(() => {
+          if (event==='SIGNED_OUT') recovery=false
+          synchronizeUser(session?.user).catch(() => {})
+          if (recovery && event === 'PASSWORD_RECOVERY') open()
+        }, 0)
+      })
+      const {data,error} = await auth.getSession()
+      if (error) throw error
+      changeIdentity(data.session?.user)
+      await checkAdmin()
+      initialized = true
+      if (user && (recovery || recoveryLink)) {
+        recovery = true
+        history.replaceState(history.state, '', originPage)
+        open()
+      }
+    } catch {
+      authError = 'Account services could not connect. Reload to try again.'
+      auth = null
+      changeIdentity(null)
+    }
+  }
+
+  function open() {
+    if (!configured || !auth) {
+      const {body} = shell('Guest workspace', authError || 'Use CareerPilot in this tab. This deployment has local guest storage.')
+      body.append(element('p', 'Guest work stays in this browser tab. Closing the tab clears the session.'))
+      body.append(action('Continue as guest', () => dialog.close(), true))
+      return
+    }
+    if (recovery && user) mode = 'new-password'
+    else if (user) {
+      const {body,status,stamp} = shell('Your account', user.email)
+      body.append(element('p','Your signed-in workspace syncs to your account. The administrator can see your email, sign-in date and application totals.'))
+      if (isAdmin) body.append(action('Member dashboard', () => admin()))
+      body.append(action('Sign out', async () => {
+        try {
+          const {error} = await auth.signOut({scope:'local'})
+          if (error) throw error
+          mode = 'login'
+          await synchronizeUser(null)
+          dialog.close()
+        } catch (e) { if (view===stamp) status.textContent=e.message }
+      }))
+      return
+    } else if (mode==='new-password') mode='login'
+    const modes = {
+      login:['Welcome back','Sign in to your CareerPilot workspace.','Sign in'],
+      signup:['Create an account','Save your job tracker and approved answers across devices.','Create account'],
+      recover:['Reset your password','We’ll email you a secure recovery link. Open it in this browser.','Send recovery email'],
+      'new-password':['Choose a new password','Use at least eight characters.','Update password']
+    }
+    const active = mode
+    const [title,sub,cta] = modes[mode]
+    const {body,status,stamp} = shell(title,sub)
+    const form = element('form')
+    function input(type,text,autocomplete) {
+      const label=element('label', text), input=element('input')
+      input.type=type;input.autocomplete=autocomplete;input.required=true
+      input.name=type; label.append(input);form.append(label)
+      return input
+    }
+    const email = mode === 'new-password' ? null : input('email','Email','email')
+    const password = mode === 'recover' ? null : input('password',mode==='new-password'?'New password':'Password',mode==='login'?'current-password':'new-password')
+    if (password && mode!=='login') password.minLength=8
+    const submit = element('button',cta,'cp-primary')
+    submit.type='submit';form.append(submit);body.insertBefore(form,status)
+    form.onsubmit=async e=>{
+      e.preventDefault()
+      if (submit.disabled) return
+      submit.disabled=true;status.textContent='Working…'
+      try {
+        let response
+        if (active==='login') response=await auth.signInWithPassword({email:email.value.trim(),password:password.value})
+        if (active==='signup') response=await auth.signUp({email:email.value.trim(),password:password.value,options:{emailRedirectTo:originPage}})
+        if (active==='recover') response=await auth.resetPasswordForEmail(email.value.trim(),{redirectTo:recoverUrl.href})
+        if (active==='new-password') response=await auth.updateUser({password:password.value})
+        if (response.error) throw response.error
+        if (password) password.value=''
+        if (active==='new-password') {recovery=false;mode='login';open();return}
+        if (active==='recover' || active==='signup'&&!response.data.session) {
+          if (view===stamp) status.textContent='Check your email for the secure link. Open it in this browser.'
+          return
+        }
+        await synchronizeUser(response.data.user)
+        dialog.close()
+      } catch(error) {if(view===stamp)status.textContent=error.message||'Unable to connect. Please try again.'}
+      finally{submit.disabled=false}
+    }
+    if (mode==='new-password') return
+    const nav=element('div','','cp-nav')
+    function switchMode(name,label) {nav.append(action(label,()=>{mode=name;open()}))}
+    if(mode==='login'){switchMode('signup','Create an account');switchMode('recover','Forgot password?')}
+    else switchMode('login','Back to sign in')
+    body.append(nav)
+    if(accountConfig.googleSignIn && (mode==='login'||mode==='signup')){
+      body.append(action('Continue with Google',async()=>{
+        try {
+          const {error}=await auth.signInWithOAuth({provider:'google',options:{redirectTo:originPage}})
+          if(error)throw error
+        }catch(e){if(view===stamp)status.textContent=e.message}
+      }))
+    }
+  }
+
+  async function admin(offset=0) {
+    if(!user || !isAdmin) return open()
+    const {body,status,stamp}=shell('Member dashboard','Member sign-ins and application totals.')
+    status.textContent='Loading members…'
+    try {
+      const members=await request('rpc/careerpilot_members',user.id,{method:'POST',body:JSON.stringify({page_offset:offset})})
+      if(view!==stamp||!dialog.open)return
+      status.textContent=members.length?'':'No more members.'
+      const list=element('ul','','cp-members')
+      for(const member of members) {
+        const item=element('li')
+        const date=value=>value?new Date(value).toLocaleDateString():'—'
+        item.append(element('strong',member.email||'Email unavailable'),
+          element('span','Joined '+date(member.joined_at)+' · Last sign-in '+date(member.last_sign_in_at)),
+          element('span',member.tracked+' tracked · '+member.submitted+' applied'))
+        list.append(item)
+      }
+      body.append(list)
+      if(offset>0)body.append(action('Previous members',()=>admin(Math.max(0,offset-50))))
+      if(members.length===50)body.append(action('Next members',()=>admin(offset+50)))
+    }catch(e){if(view===stamp)status.textContent=e.message}
+  }
+
+  function enqueue(fn) {
+    const uid=user?.id||null, epoch=identity
+    const pending=queue.then(()=>{
+      if(identity!==epoch)throw Error('Account changed. Reopen the workspace.')
+      return fn(uid)
+    })
+    queue=pending.catch(()=>{})
+    return pending
+  }
+  function load() {
+    return enqueue(async uid=>{
+      if(!uid){
+        try{return JSON.parse(sessionStorage.getItem(GUEST_KEY))||guestMemory}
+        catch{return guestMemory}
+      }
+      const rows=await request('careerpilot_workspaces?select=state,revision&owner_id=eq.'+encodeURIComponent(uid),uid)
+      revision=rows[0]?.revision??0
+      return rows[0]?.state??null
+    })
+  }
+  async function save(state) {
+    const serialized=JSON.stringify(state)
+    if(!serialized||typeof state!=='object'||Array.isArray(state)||state===null)throw Error('Invalid workspace.')
+    if(new Blob([serialized]).size>MAX_STATE)throw Error('Workspace is too large to save. Reduce the stored text or remove old drafts.')
+    return enqueue(async uid=>{
+      if(!uid){
+        guestMemory=JSON.parse(serialized)
+        try{sessionStorage.setItem(GUEST_KEY,serialized)}catch{throw Error('Browser storage is full or disabled. Changes are available in memory until you close this page.')}
+        return
+      }
+      if(revision===null){
+        const rows=await request('careerpilot_workspaces?select=revision&owner_id=eq.'+encodeURIComponent(uid),uid)
+        if(rows.length)throw Error('Load your saved workspace before making changes.')
+        revision=0
+      }
+      const inserting=revision===0
+      const record={state:JSON.parse(serialized),revision:revision+1}
+      if(inserting)record.owner_id=uid
+      const path='careerpilot_workspaces?select=revision'+(inserting?'':'&owner_id=eq.'+encodeURIComponent(uid)+'&revision=eq.'+revision)
+      const rows=await request(path,uid,{method:inserting?'POST':'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify(record)})
+      if(rows.length!==1)throw Error('Another tab updated your workspace. Reload before editing again.')
+      revision=rows[0].revision
+    })
+  }
+  return {open,admin,load,save,get user(){return user},get isAdmin(){return isAdmin},get configured(){return configured&&Boolean(auth)}}
+}
