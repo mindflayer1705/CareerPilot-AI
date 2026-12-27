@@ -1,0 +1,13 @@
+# When GitHub Pages builds from main /, publish only the public web app.
+exclude:
+  - backend
+  - frontend
+  - extension
+  - supabase
+  - tests
+  - tools
+  - requirements.txt
+  - start.bat
+  - start.sh
+  - README.md
+  - _previous-pages-domain.txt
