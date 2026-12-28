@@ -1,8 +1,8 @@
-import {signature} from './reveal.mjs?v=embers1'
+import {signature} from './reveal.mjs?v=portal2'
 import {experience} from './experience.mjs'
 import {explore} from './fields.mjs'
 let browseSeed=Math.floor(Math.random()*2**32)
-import {initAccounts} from './accounts.mjs?v=embers1'
+import {initAccounts} from './accounts.mjs?v=portal2'
 import {openApplication} from './apply.mjs?v=smart1'
 import {createBrain} from './brain.mjs?v=orbit4'
 import {icons} from './icons.mjs'
@@ -36,14 +36,16 @@ const brain=startVisualization()
 function message(text){clearTimeout(toast);$('notice').textContent=text;$('notice').hidden=false;toast=setTimeout(()=>$('notice').hidden=true,4200)}
 function modal(title,...items){$('subject').textContent=title;$('content').replaceChildren(...items);$('modal').showModal()}
 function confirmAction(title,info,run){modal(title,node('p',info),btn('Confirm',()=>{$('modal').close();run()},'primary'))}
-const page=()=>['tracker','resume','agent'].includes(location.hash.slice(1))?location.hash.slice(1):'jobs'
+const page=()=>location.hash==='#dashboard'&&accounts?.isAdmin?'dashboardPage':['tracker','resume','agent'].includes(location.hash.slice(1))?location.hash.slice(1):'jobs'
 function route(){
  const where=page()
  document.body.classList.toggle('home',where==='jobs'&&!profile&&!accounts?.user)
  $('hero').hidden=!accounts||!!profile||!!accounts?.user;$('profile').hidden=!profile
  for(const el of document.querySelectorAll('main>.page'))el.hidden=el.id!==(where==='jobs'?'finder':where)
- for(const a of $('nav').children){if(a.hash==='#'+where)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')}
+ for(const a of $('nav').children){if(a.hash==='#'+(where==='dashboardPage'?'dashboard':where))a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')}
  $('nav').classList.remove('open');$('menu').setAttribute('aria-expanded','false')
+ if(where==='dashboardPage')showMembers()
+ else clearMembers()
  if(where==='tracker')drawTracker()
  if(where==='resume')studio()
  if(where==='jobs')render()
@@ -77,7 +79,8 @@ function updateBadge(){
  const alias=theme?.alias||person?.name?.split(' ')[0]||'Sign in'
  $('who').textContent=alias
  $('member').hidden=!person
- $('dashboard').hidden=!accounts?.isAdmin
+ $('dashboard').hidden=!accounts?.isAdmin&&!person?.roleError
+ $('dashboard').textContent=person?.roleError?'Retry dashboard access':'Member dashboard'
  $('myResume').textContent=profile?'Résumé studio':'Upload résumé'
  $('myPaste').hidden=!!profile
  $('aliasTitle').textContent=person?alias:''
@@ -123,11 +126,52 @@ function change(fn){
 }
 const safe=fn=>async(...args)=>{try{return await fn(...args)}catch(e){message(e.message)}}
 $('account').onclick=()=>accounts?.profile()
-$('dashboard').onclick=$('admin').onclick=()=>accounts?.admin()
+$('dashboard').onclick=()=>accounts?.user?.roleError?location.reload():accounts?.admin()
+$('replayOwner').onclick=()=>accounts?.replayOwner()
+$('shadowMark').innerHTML=signature(2).art
+let dashboardRun=0,memberOffset=0
+function clearMembers(){
+ dashboardRun++
+ for(const id of ['ledger','ownerStatus','ownerTotals'])$(id).replaceChildren()
+ $('previousMembers').hidden=$('nextMembers').hidden=true
+}
+async function showMembers(offset=0){
+ clearMembers()
+ if(!accounts?.isAdmin)return
+ const run=dashboardRun
+ $('ownerStatus').textContent='Loading members…'
+ try{
+  const members=await accounts.members(offset)
+  if(run!==dashboardRun||!accounts.isAdmin)return
+  memberOffset=offset
+  const sum=key=>members.reduce((n,m)=>n+Number(m[key]||0),0)
+  for(const [label,value] of [['Members',members.length],['Tracked jobs',sum('tracked')],['Applications',sum('submitted')]]){
+   const tile=node('div')
+   tile.append(node('span',label),node('strong',value))
+   $('ownerTotals').append(tile)
+  }
+  $('ownerStatus').textContent=(offset||members.length===50)?'Totals for page '+(1+offset/50):'Sign-in times are shown in your local time.'
+  const table=node('table'),head=table.createTHead().insertRow()
+  const labels=['Member email','Joined','Last sign-in','Tracked','Applied']
+  for(const label of labels)head.append(node('th',label))
+  const body=table.createTBody()
+  for(const m of members){
+   const row=body.insertRow()
+   const values=[m.email,m.joined_at&&new Date(m.joined_at).toLocaleDateString(),m.last_sign_in_at&&new Date(m.last_sign_in_at).toLocaleString(),m.tracked,m.submitted]
+   values.forEach((v,i)=>{const cell=row.insertCell();cell.textContent=v??'—';cell.dataset.label=labels[i]})
+  }
+  $('ledger').append(table)
+  $('previousMembers').hidden=!offset
+  $('nextMembers').hidden=members.length<50
+ }catch(e){if(run===dashboardRun)$('ownerStatus').textContent=e.message+' Click Refresh to retry.'}
+}
+$('refreshMembers').onclick=()=>showMembers(memberOffset)
+$('previousMembers').onclick=()=>showMembers(Math.max(0,memberOffset-50))
+$('nextMembers').onclick=()=>showMembers(memberOffset+50)
 $('myResume').onclick=()=>{if(profile)location.hash='resume';else $('choose').click()}
 $('myPaste').onclick=()=>$('paste').click()
 $('sigil').onclick=()=>accounts?.profile()
-document.addEventListener('careerpilot:account-permissions',updateBadge)
+document.addEventListener('careerpilot:account-permissions',()=>{updateBadge();route()})
 const session=initAccounts({onChange:restore}).then(a=>{accounts=a;accounts.greet();return restore()}).catch(()=>message('Could not start account storage. Please reload.'))
 function showProfile(){
  if(profile && profile.years==='' && !profile.experienceSource)Object.assign(profile,experience(profile.text||''))

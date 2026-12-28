@@ -13,17 +13,17 @@
 <link rel="preload" href="media/manrope.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css?v=smart1">
 <link rel="stylesheet" href="accounts.css?v=flow1">
-<link rel="stylesheet" href="members.css?v=embers1">
+<link rel="stylesheet" href="members.css?v=portal2">
 <link rel="stylesheet" href="apply.css">
 <link rel="stylesheet" href="brain.css?v=orbit4">
-<script src="app.mjs?v=embers1" type="module"></script>
+<script src="app.mjs?v=portal2" type="module"></script>
 </head>
 <body class="home">
 <header id="top"><div class="wrap row">
 <a href="#jobs" class="brand"><img src="media/mark.svg" alt="">CareerPilot</a>
 <nav id="nav" aria-label="Workspace">
-<a href="#jobs">Find jobs</a><a href="#tracker">Applications <span id="badge" hidden></span></a><a href="#resume">Résumé studio</a><a href="#agent"><i data-icon="brain-circuit"></i> Live agent</a></nav>
-<div class="tools"><button id="admin" class="soft" hidden>Admin</button><button class="account" id="account"><i data-icon="user-round"></i><span id="who">Account</span></button><button id="menu" class="iconbtn" aria-label="Toggle navigation" aria-expanded="false"><i data-icon="menu"></i></button></div></div></header>
+<a href="#jobs">Find jobs</a><a href="#tracker">Applications <span id="badge" hidden></span></a><a href="#resume">Résumé studio</a><a href="#agent"><i data-icon="brain-circuit"></i> Live agent</a><a id="admin" href="#dashboard" hidden>Dashboard</a></nav>
+<div class="tools"><button class="account" id="account"><i data-icon="user-round"></i><span id="who">Account</span></button><button id="menu" class="iconbtn" aria-label="Toggle navigation" aria-expanded="false"><i data-icon="menu"></i></button></div></div></header>
 <main>
 <section id="finder" class="page">
 <section class="hero" id="hero" hidden>
@@ -79,6 +79,17 @@
 <section class="pane"><h3>Saved answers</h3><p id="answerCount"></p><button id="forget" class="soft">Clear saved answers</button></section></div></div>
 <section id="tailor" class="pane"><h3>Tailor for a role</h3><p>Select a tracked job to prioritize relevant skills and review what the listing asks for.</p><select id="target" aria-label="Tracked job"></select><div id="compare"></div></section></section>
 <section id="agent" class="page wrap interior" hidden><div class="row"><h2>Live agent</h2><button id="run" class="primary"><i data-icon="refresh-cw"></i>Check jobs</button></div><p>Follow activity in this tab. Select a layer to inspect it. The network illustrates rule-based matching.</p><div id="neural"></div></section>
+<section id="dashboardPage" class="page wrap interior" hidden>
+<div class="ownerHero">
+<div><p>OWNER WORKSPACE</p><h1>MindFlayer.</h1><button id="replayOwner" class="soft">↻ Replay intro</button></div>
+<div id="shadowMark" aria-hidden="true"></div>
+</div>
+<div class="row"><h2>Member dashboard</h2><button class="soft" id="refreshMembers">Refresh</button></div>
+<div id="ownerTotals"></div>
+<p id="ownerStatus" role="status"></p>
+<div id="ledger"></div>
+<div class="actions"><button id="previousMembers" class="soft" hidden>Previous</button><button id="nextMembers" class="soft" hidden>Next</button></div>
+</section>
 </main>
 <footer class="wrap row"><span>CareerPilot</span><button class="textbtn" id="privacy"><i data-icon="shield-check"></i>Privacy &amp; data</button></footer>
 <input type="file" id="file" accept=".pdf,.docx,.txt" hidden>

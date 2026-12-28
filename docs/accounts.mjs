@@ -1,4 +1,4 @@
-import {profileReveal,themeFor} from './reveal.mjs?v=embers1'
+import {profileReveal,themeFor} from './reveal.mjs?v=portal2'
 import { accountConfig } from './config.mjs?v=flow1'
 import {displayName,welcomeDialog} from './welcome.mjs?v=welcome1'
 
@@ -148,15 +148,26 @@ export async function initAccounts({onChange = () => {}} = {}) {
   }
 
   async function checkAdmin() {
-    const uid = user?.id
-    if (!uid) return
-    try {
-      const rows = await request('careerpilot_admins?select=user_id&user_id=eq.' + encodeURIComponent(uid), uid)
-      if (uid === user?.id) {
-        isAdmin = rows?.length === 1
-        if(isAdmin)user.theme=2
+    const person=user
+    if (!person) return
+    // The email match controls presentation only. Database policies authorize reads.
+    const keyBytes=new TextEncoder().encode(person.email.trim().toLowerCase())
+    const digest=await crypto.subtle.digest('SHA-256',keyBytes)
+    const owner=Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,'0')).join('')===
+      '15bfd361d464c2ed1f5e320e7af1af6d38fe6ad65fb5463e6e3849811bb6f00b'
+    if(person!==user||!owner)return
+    person.theme=2
+    for(let attempt=0;attempt<2;attempt++){
+      try {
+        const rows=await request('careerpilot_admins?select=user_id&user_id=eq.'+encodeURIComponent(person.id),person.id)
+        if(person===user)isAdmin=rows?.some(row=>row.user_id===person.id)===true
+        return
+      } catch {
+        if(person!==user)return
+        if(!attempt)await new Promise(resolve=>setTimeout(resolve,500))
       }
-    } catch { if (uid === user?.id) isAdmin = false }
+    }
+    if(person===user)person.roleError=true
   }
 
   async function synchronizeUser(next) {
@@ -198,9 +209,10 @@ export async function initAccounts({onChange = () => {}} = {}) {
       // Replay once for an existing session when a special theme is first assigned.
       if(user && !recoveryLink && !recovery && !denied && user.theme>=0){
         try{
-          const seen='careerpilot.intro.v2.'+user.id+'.'+user.theme
-          if(!localStorage.getItem(seen))pendingWelcome=data.session.user
-          localStorage.setItem(seen,'1')
+          const memory=user.theme===2?sessionStorage:localStorage
+          const seen='careerpilot.intro.'+(user.theme===2?'owner3':'v2')+'.'+user.id+'.'+user.theme
+          if(!memory.getItem(seen))pendingWelcome=data.session.user
+          memory.setItem(seen,'1')
         }catch{}
       }
       initialized = true
@@ -335,27 +347,17 @@ export async function initAccounts({onChange = () => {}} = {}) {
     })
   }
 
-  async function admin(offset=0) {
-    if(!user || !isAdmin) return open()
-    const {body,status,stamp}=shell('Member dashboard','Member sign-ins and application totals.')
-    status.textContent='Loading members…'
-    try {
-      const members=await request('rpc/careerpilot_members',user.id,{method:'POST',body:JSON.stringify({page_offset:offset})})
-      if(view!==stamp||!dialog.open)return
-      status.textContent=members.length?'':'No more members.'
-      const list=element('ul','','cp-members')
-      for(const member of members) {
-        const item=element('li')
-        const date=value=>value?new Date(value).toLocaleDateString():'—'
-        item.append(element('strong',member.email||'Email unavailable'),
-          element('span','Joined '+date(member.joined_at)+' · Last sign-in '+date(member.last_sign_in_at)),
-          element('span',member.tracked+' tracked · '+member.submitted+' applied'))
-        list.append(item)
-      }
-      body.append(list)
-      if(offset>0)body.append(action('Previous members',()=>admin(Math.max(0,offset-50))))
-      if(members.length===50)body.append(action('Next members',()=>admin(offset+50)))
-    }catch(e){if(view===stamp)status.textContent=e.message}
+  function admin(){
+    if(!user||!isAdmin)return open()
+    dialog.close()
+    location.hash='dashboard'
+  }
+  function replayOwner(){
+    if(user?.theme===2)reveal.show(2,'Continue',null,true)
+  }
+  async function members(offset=0){
+    if(!user||!isAdmin)throw Error('Owner access required.')
+    return request('rpc/careerpilot_members',user.id,{method:'POST',body:JSON.stringify({page_offset:offset})})
   }
 
   function enqueue(fn) {
@@ -402,5 +404,5 @@ export async function initAccounts({onChange = () => {}} = {}) {
       revision=rows[0].revision
     })
   }
-  return {open,profile,admin,load,save,greet,get user(){return user},get isAdmin(){return isAdmin},get configured(){return configured&&Boolean(auth)}}
+  return {open,profile,admin,members,replayOwner,load,save,greet,get user(){return user},get isAdmin(){return isAdmin},get configured(){return configured&&Boolean(auth)}}
 }

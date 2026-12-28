@@ -112,7 +112,7 @@ export function profileReveal(){
  const $=s=>root.querySelector(s)
  const card=$('dialog')
  document.body.append(host)
- $('button.repeat').onclick=()=>play(mode)
+ $('button.repeat').onclick=()=>play(mode,true)
  card.onclose=()=>{if(!card.open)cancelAnimationFrame(frame)}
 let mode=0,frame,actors=[],seed=1
 function rand(){seed=seed*16807%2147483647;return seed/2147483647}
@@ -206,7 +206,7 @@ function draw(sec){
   actor.style.opacity=clamp((1-f)*4)*clamp(f*6)
  }
 }
-function play(i){
+function play(i,explicit=false){
  cancelAnimationFrame(frame);mode=i;prepare(i)
  const start=performance.now()
  function tick(now){
@@ -214,17 +214,17 @@ function play(i){
   draw(t)
   if(t<5.3)frame=requestAnimationFrame(tick)
  }
- if(matchMedia('(prefers-reduced-motion: reduce)').matches)draw(6)
+ if(!explicit&&matchMedia('(prefers-reduced-motion: reduce)').matches)draw(6)
  else frame=requestAnimationFrame(tick)
 }
 
  return {
   close(){card.close()},
-  show(i,label,next){
+  show(i,label,next,explicit=false){
    $('#continue').textContent=label+' →'
    $('#continue').onclick=()=>{card.close();next?.()}
    if(!card.open)card.showModal()
-   play(i)
+   play(i,explicit)
   }
  }
 }

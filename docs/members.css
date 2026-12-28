@@ -36,7 +36,35 @@ body[data-theme]:not([data-theme=""]) #account{color:var(--accent);border-color:
  #account i svg:not(.ico){width:18px}
 }
 @media(max-width:510px){
- #admin:not([hidden])~#account #who{display:none}
- #admin:not([hidden])~#account{padding:7px}
  #member #dashboard{width:100%}
+}
+#nav #admin{color:var(--accent);font-weight:750}
+body[data-theme=red] #nav{gap:clamp(12px,1.7vw,28px)}
+.ownerHero{display:flex;align-items:center;justify-content:space-between;position:relative;overflow:hidden;border-radius:25px;padding:clamp(22px,3vw,46px);margin-bottom:34px;background:radial-gradient(ellipse 45% 130% at 78% 38%,#fa6c50,#781a14 45%,transparent 98%),#180e10;border:1px solid #55312f}
+.ownerHero p{font:600 11px Manrope;letter-spacing:.18em;color:#ffb29d}
+.ownerHero h1{font:italic 500 clamp(35px,7vw,92px)/1.12 Instrument;letter-spacing:-.04em;margin:6px 0 15px}
+#shadowMark{width:36%;margin-right:3%;color:#14090c}
+#shadowMark svg{display:block;width:100%}
+@media(prefers-reduced-motion:no-preference){#shadowMark{animation:float-mark 4s ease-in-out infinite alternate}}
+#ownerTotals{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:24px 0 16px}
+#ownerTotals>div,#ledger table{border:1px solid var(--line);border-radius:17px;background:#151517}
+#ownerTotals>div{padding:clamp(11px,2vw,24px)}
+#ownerTotals strong{display:block;font-size:clamp(22px,3vw,38px);color:var(--accent)}
+#ownerTotals span,#ownerStatus,#ledger th{font-size:.85rem;color:var(--soft)}
+#ledger table{width:100%;border-spacing:0;text-align:left;margin:14px 0}
+#ledger :is(th,td){padding:16px;overflow-wrap:anywhere}
+#ledger td{border-top:1px solid var(--line)}
+@media(min-width:846px) and (max-width:1110px){
+ body[data-theme=red] #nav a{font-size:12px}
+ body[data-theme=red] #account #who{display:none}
+}
+@media(max-width:760px){
+ #ownerTotals{gap:5px}
+ #ownerTotals span{font-size:11px}
+ #ledger thead{display:none}
+ #ledger :is(table,tbody,tr){display:block}
+ #ledger td{display:flex;justify-content:space-between;gap:12px;padding:12px;font-size:13px}
+ #ledger td:before{content:attr(data-label);color:var(--soft);flex-shrink:0}
+ #ledger tr+tr{border-top:3px solid var(--accent)}
+ #dashboardPage h2{font-size:21px}
 }
