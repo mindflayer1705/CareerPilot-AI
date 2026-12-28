@@ -24,3 +24,14 @@ The vendored Supabase Auth browser client is `@supabase/auth-js@2.99.3` (MIT), b
 ## Database integration test
 
 Use a throwaway PostgreSQL database with the Supabase Auth schema and the CareerPilot migration applied. The harness under `tests/account-db-check.mjs` can also run locally against PGlite, creating test-only roles and auth fixtures in memory. Set `CAREERPILOT_PGLITE` to the absolute path of an installed PGlite ES module before running `node tests/account-db-check.mjs`. It checks two-user isolation, anonymous access, restricted administration and stale writes.
+
+### Welcome screen checks
+
+For this GitHub Pages deployment, allow both paths because the branch build serves the app below /docs/ and the Actions build can serve it at the project root.
+
+- https://mindflayer1705.github.io/CareerPilot-AI/
+- https://mindflayer1705.github.io/CareerPilot-AI/?cp-auth=recovery
+- https://mindflayer1705.github.io/CareerPilot-AI/docs/
+- https://mindflayer1705.github.io/CareerPilot-AI/docs/?cp-auth=recovery
+
+After enabling providers, create a test account with a display name, confirm the email in the same browser and check the first greeting. Reload to verify the greeting stays dismissed. Sign out and back in to verify the returning greeting. Repeat with Google. The app saves a greeting counter in user metadata and locally by user ID for presentation only. A guest name and greeting counter stay in the tab. Guest and signed-in application records stay separate.

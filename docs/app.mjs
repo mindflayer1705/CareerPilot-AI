@@ -1,4 +1,4 @@
-import {initAccounts} from './accounts.mjs'
+import {initAccounts} from './accounts.mjs?v=welcome1'
 import {openApplication} from './apply.mjs?v=smart1'
 import {createBrain} from './brain.mjs?v=layered1'
 import {icons} from './icons.mjs'
@@ -69,7 +69,7 @@ function updateBadge(){
  $('badge').textContent=Object.keys(tracker).length;$('badge').hidden=!Object.keys(tracker).length
  document.querySelector('.spec').textContent='PDF, DOCX or TXT · 10 MB · '+(accounts?.user?'Text saved to your account':'Saved in this tab')
  $('admin').hidden=!accounts?.isAdmin
- $('who').textContent=accounts?.user?.email?.split('@')[0]||(accounts?.configured?'Sign in':'Guest')
+ $('who').textContent=accounts?.user?.name?.split(' ')[0]||'Sign in'
  $('account').setAttribute('aria-label',accounts?.user?'My account':$('who').textContent)
 }
 async function restore(){
@@ -372,7 +372,7 @@ for(const type of ['dragover','dragleave','drop'])window.addEventListener(type,e
  e.preventDefault();$('dropping').hidden=type!=='dragover'
  if(type==='drop'&&!document.querySelector('dialog[open]')&&e.dataTransfer.files[0])analyze(e.dataTransfer.files[0])
 })
-$('privacy').onclick=()=>modal('Privacy & data',node('p','Guest résumés, answers and applications stay in this tab’s session storage. Closing the tab normally clears them. Signed-in workspaces save extracted text, answers and drafts in the account database. The original file is read locally.'),node('p','Account administrators can see member emails and activity totals. Job boards receive network requests for public postings. Applying or using external search links shares information with the destination you choose.'),node('p','Verify requirements and answers before submitting. Never pay a recruiting fee.'),btn('Clear workspace',()=>confirmAction('Clear workspace?','Delete your résumé, answers and all application records in this workspace.',safe(async()=>{await change(()=>({profile:null,tracker:{},answers:{}}));await restore();message('Workspace cleared.')}))))
+$('privacy').onclick=()=>modal('Privacy & data',node('p','Guest résumés, answers and applications stay in this tab’s session storage. Closing the tab normally clears them. Signed-in workspaces save extracted text, answers and drafts in the account database. The original file is read locally.'),node('p','Account administrators can see member emails and activity totals. Job boards receive network requests for public postings. Applying or using external search links shares information with the destination you choose.'),node('p','Verify requirements and answers before submitting. Never pay a recruiting fee.'),btn('Clear workspace',()=>confirmAction('Clear workspace?','Delete your résumé, answers and all application records in this workspace.',safe(async()=>{await change(()=>({profile:null,tracker:{},answers:{}}));if(!accounts.user)try{sessionStorage.removeItem('cp.guest.hello')}catch{};await restore();message('Workspace cleared.')}))))
 const ready=Promise.all(['rules','feeds','catalog','spotlight'].map(n=>json('./'+n+'.json'))).then(([rules,sources,catalog,extra])=>{
  engine=matcher(rules);feeds=sources
  asof=catalog.asof.slice(0,10)

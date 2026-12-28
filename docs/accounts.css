@@ -23,3 +23,48 @@ dialog.cp-account{font-family:inherit;color:#f4f4f4;background:linear-gradient(1
 .cp-body>button{margin:6px 6px 0 0}
 @keyframes cp-account-enter{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){.cp-account[open]{animation:none}}
+
+/* Shared sign-in and welcome surfaces */
+dialog.cp-account,dialog.cp-welcome{
+ background:radial-gradient(ellipse at top left,#29293b,transparent 53%),#121216;
+ border:1px solid #ffffff26;box-shadow:0 34px 110px #000a;
+}
+.cp-account::backdrop,.cp-welcome::backdrop{background:#07070bbd;backdrop-filter:blur(12px)}
+.cp-body .cp-provider{width:100%;border-radius:14px;background:#ffffff0a;transition:background .25s}
+.cp-body .cp-provider:not(:disabled):hover{background:#ffffff19}
+.cp-body button:disabled{opacity:.58;cursor:not-allowed}
+.cp-body .cp-footnote{font-size:.8rem;color:#b4b4bf;margin-top:15px}
+.cp-body .cp-divider{text-align:center;margin:13px 0;font-size:.8rem}
+.cp-body form{margin-top:18px}
+.cp-body input{border-radius:12px;transition:border-color .2s}
+.cp-body input:focus{border-color:#bdb1ff}
+.cp-body .cp-primary{min-height:47px;border-radius:32px;background:#f1f1fa;border:none;transition:transform .2s}
+.cp-body form[aria-busy] .cp-primary{cursor:wait;animation:cp-busy 1.4s ease-in-out infinite alternate}
+.cp-welcome{width:min(490px,92vw);padding:0;color:#fff;max-height:90dvh;border-radius:28px;text-align:center}
+.cp-horizon{position:relative;isolation:isolate;display:grid;place-items:center;height:clamp(108px,21vh,195px);overflow:hidden;
+ background:linear-gradient(#0a0a1633 10%,#121216 100%),url(media/1.webp) center 58%/cover}
+.cp-horizon:before{content:'';position:absolute;inset:0;z-index:-1;background:radial-gradient(ellipse at center,#c6b3ff65,transparent 58%)}
+.cp-horizon img{width:48px;filter:drop-shadow(0 2px 14px #c4cfff)}
+.cp-orbit,.cp-orbit:after,.cp-orbit:before{position:absolute;width:104px;height:104px;border:1px solid #fff6;border-radius:50%}
+.cp-orbit:before,.cp-orbit:after{content:'';inset:-18px;width:auto;height:auto;opacity:.55}
+.cp-orbit:after{inset:-38px;opacity:.3}
+.cp-greeting{padding:0 clamp(20px,5vw,44px) 38px}
+.cp-eyebrow{font-size:.69rem;letter-spacing:.23em;font-weight:750;text-transform:uppercase;color:#c3c4d5;margin:0 0 17px}
+.cp-greeting h2{font-size:clamp(1.75rem,5vw,2.25rem);line-height:1.14;letter-spacing:-.052em;font-weight:550}
+.cp-greeting em{display:block;font:italic 400 clamp(3.3rem,9vw,4.6rem)/1.12 Instrument,serif;letter-spacing:-.025em;color:#d3c2ff;overflow-wrap:anywhere}
+.cp-greeting p{margin:16px auto 26px;max-width:340px;color:#bebecb;font-size:.96rem;text-wrap:balance}
+.cp-greeting button{width:100%;min-height:49px}
+@keyframes cp-rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@keyframes cp-busy{to{opacity:.5}}
+@keyframes cp-fly{from{opacity:0;transform:translate(-25px,22px) rotate(-14deg) scale(.6)}to{opacity:1;transform:none}}
+@keyframes cp-ring{from{opacity:.48;transform:scale(.88)}to{opacity:1;transform:scale(1.04)}}
+@media(prefers-reduced-motion:no-preference){
+ .cp-account[open],.cp-welcome[open],.cp-body{animation:cp-rise .38s var(--ease) both}
+ .cp-welcome[open] .cp-orbit{animation:cp-ring 3s ease-in-out infinite alternate}
+ .cp-welcome[open] img{animation:cp-fly .85s var(--ease) both}
+ .cp-welcome[open] .cp-greeting>*{animation:cp-rise .64s .13s var(--ease) both}
+ .cp-welcome[open] em{animation:cp-rise .78s .26s var(--ease) both}
+ .cp-welcome[open] .cp-greeting p{animation-delay:.38s}
+ .cp-welcome[open] .cp-greeting button{animation-delay:.48s}
+}
+@media(max-width:390px){#account #who{display:inline;max-width:64px}#account .ico{display:none}}
