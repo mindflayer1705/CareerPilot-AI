@@ -1,5 +1,5 @@
-import {profileReveal,themeFor} from './reveal.mjs?v=ink1'
-import { accountConfig } from './config.mjs?v=ink1'
+import {profileReveal,themeFor} from './reveal.mjs?v=ink2'
+import { accountConfig } from './config.mjs?v=ink2'
 import {displayName,welcomeDialog} from './welcome.mjs?v=welcome1'
 
 const GUEST_KEY = 'careerpilot.guest.v1'

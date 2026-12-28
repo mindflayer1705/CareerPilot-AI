@@ -2,8 +2,8 @@ const profiles=[
  ['bat','Bruce Wayne','nth.che','Nitheesh','The night is yours. Let’s find a role worth staying up for.'],
  ['cat','Karishuu','K.','Karishma','Take it slow. The right role is worth a second look.'],
  ['red','Dhaneshvar','MindFlayer.','MindFlayer.','Welcome back. Your next opportunity is waiting.'],
- ['sketch','Derin','DEIHRIN','Derin','Welcome aboard, DEIHRIN. What will you sketch into your next chapter?'],
- ['ronin','Tarun','ZAMSOLO','Tarun','Welcome back, ZAMSOLO. Take a breath, pick your next challenge and make your move.']
+ ['sketch','Derin','Dihrin','Derin','Welcome aboard, Dihrin. What will you sketch into your next chapter?'],
+ ['ronin','Tarun','Zamsolos','Tarun','Welcome back, Zamsolos. Take a breath, pick your next challenge and make your move.']
 ]
 const bat=`<path d="M1 6Q17 6 24 18Q30 14 40 22L39 12L46 17Q50 15 54 17L61 12L60 22Q71 14 76 18Q85 5 99 6Q87 14 88 30Q75 25 73 39Q62 32 57 42L50 52L43 42Q38 32 27 39Q25 25 12 30Q13 14 1 6"/>`
 const vamp=`<path d="M9 63Q31 34 9 18L39 28L38 11L49 4L62 10L61 29L91 18Q68 32 93 63L60 48L50 59L40 48Z"/><path fill="#e1ddfc" d="M41 16L50 23L59 16L57 30L50 36L43 30M45 38L50 49L55 38"/><path stroke="#e73961" stroke-width="3" d="M42 23l5 2m6 0l5-2"/>`
