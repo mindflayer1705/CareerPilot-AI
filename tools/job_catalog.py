@@ -23,6 +23,14 @@ def fetch(board):
 
 def records(board,data):
     provider,name=board.split('_',1)
+    if provider=='w':
+        for x in data['jobs']:
+            if not x.get('country') or not x.get('url','').startswith('https://apply.workable.com/'):continue
+            yield dict(board=board,title=x['title'],company=data['name'],url=x['url'],
+                       location=', '.join(filter(None,[x.get('city'),x.get('state'),x['country']])),
+                       date=(x.get('published_on') or '')[:10],level=x.get('experience') or '',
+                       skills=sorted(d.skills_in(x['title'])),india=x['country']=='India')
+        return
     if provider=='s':
         for x in data['content']:
             if x['location'].get('country')!='in':continue
@@ -49,10 +57,8 @@ def records(board,data):
         region=fit.opportunity_region(dict(location=loc,title=title))
         if region=='unknown' or not url.startswith('https://'):continue
         india=region in ('india','mixed')
-        if not india and fit.SENIOR_TITLE.search(title): continue
         m,evidence,_=fit.experience_requirements(body,title)
         if m==0 and fit.fresher_exclusion(title,body):continue
-        if not india and m and m>36:continue
         training=fit.training_path(title,'',body)
         company={'razorpaysoftwareprivatelimited':'Razorpay','sentinellabs':'SentinelOne','fampay':'Fam','cred':'CRED','ion':'ION','inmobi':'InMobi','g2':'G2','mongodb':'MongoDB','towerresearchcapital':'Tower Research Capital'}.get(name,name.capitalize())
         yield dict(board=board,title=title,company=company,location=loc,url=url,date=date[:10],india=india,

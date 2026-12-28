@@ -6,16 +6,16 @@
 <meta name="referrer" content="no-referrer">
 <meta name="description" content="Find jobs and internships that fit your skills, prepare tailored applications and track progress with CareerPilot.">
 <meta name="theme-color" content="#0b0b0d">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://*.supabase.co https://api.lever.co https://api.smartrecruiters.com https://boards-api.greenhouse.io https://api.ashbyhq.com; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://*.supabase.co https://api.lever.co https://api.smartrecruiters.com https://boards-api.greenhouse.io https://api.ashbyhq.com https://apply.workable.com; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>CareerPilot · Job search & applications</title>
 <link rel="icon" href="media/mark.svg">
 <link rel="preload" href="media/7.webp" as="image">
 <link rel="preload" href="media/manrope.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css?v=smart1">
-<link rel="stylesheet" href="accounts.css?v=type1">
+<link rel="stylesheet" href="accounts.css?v=mix1">
 <link rel="stylesheet" href="apply.css">
 <link rel="stylesheet" href="brain.css?v=layered1">
-<script src="app.mjs?v=type1" type="module"></script>
+<script src="app.mjs?v=mix1" type="module"></script>
 </head>
 <body class="home">
 <header id="top"><div class="wrap row">
@@ -44,9 +44,9 @@
 <section class="pane" id="profile" hidden><div class="row"><h2>Résumé matches</h2><button class="soft" id="clear">Clear résumé</button></div><div id="skills"></div><p id="tip"></p><a href="#resume" class="textbtn">Review profile</a></section>
 <section id="opps">
 <div class="row sectionTitle"><div class="titleline"><h2 id="heading">Explore jobs</h2><span id="count" aria-live="polite"></span></div>
-<div class="tools"><button id="browse" class="soft" hidden>Browse all</button><button class="textbtn" id="refresh"><i data-icon="refresh-cw"></i><span>Refresh jobs</span></button></div></div>
+<div class="tools"><button id="shuffle" class="soft" hidden>Shuffle jobs</button><button id="browse" class="soft" hidden>Browse all</button><button class="textbtn" id="refresh"><i data-icon="refresh-cw"></i><span>Refresh jobs</span></button></div></div>
 <div class="searchbar">
-<label><i data-icon="search"></i><input type="search" id="search" aria-label="Role, skill or company" maxlength="220" placeholder="Try cloud engineer in Bengaluru"></label>
+<label><i data-icon="search"></i><input type="search" id="search" aria-label="Role, skill or company" maxlength="220" placeholder="Try artist, finance or chef in Mumbai"></label>
 <label><i data-icon="map-pin"></i><input type="search" id="city" aria-label="Location" maxlength="120" placeholder="City or remote"></label>
 <label><i data-icon="briefcase-business"></i><input id="years" aria-label="Experience in years" type="number" min="0" max="60" step="0.5" placeholder="Years of experience"></label>
 <button class="soft" id="filters" aria-expanded="false"><i data-icon="sliders-horizontal"></i>Filters</button>

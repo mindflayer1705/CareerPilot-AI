@@ -1,3 +1,4 @@
+import {fields,fieldTerms} from './fields.mjs'
 // Local search interpretation. Never write corrections into a person's documents.
 const groups = [
  'bengaluru bangalore bangaluru bengalor blr','gurugram gurgaon','mumbai bombay',
@@ -77,7 +78,7 @@ export function language(rules){
   }
   return value
  }
- const domain=new Set([...Object.keys(rules.skills),...Object.values(rules.skills).flat(),...aliases.keys(),
+ const domain=new Set([...fieldTerms,...fields.keys(),...Object.keys(rules.skills),...Object.values(rules.skills).flat(),...aliases.keys(),
   'cloud platform infrastructure developer engineer analyst fresher internship data science security systems specialist technology programming testing designer trainee graduate entry level junior senior software support marketing sales azure aws kubernetes docker python javascript developer database analytics engineer'].flatMap(tokens))
  const terms=new Set([...domain,...places])
  const trusted=new Set([...domain,...places].filter(w=>!['enginer','enginner','lerning'].includes(w)))
@@ -135,7 +136,8 @@ export function language(rules){
    const kept=[]
    for(const raw of tokens(part)){
     if(noise.has(raw))continue
-    const word=places.has(raw)||terms.has(raw)?raw:fix(raw,terms)
+    const singular=raw.endsWith('s')&&fieldTerms.includes(raw.slice(0,-1))?raw.slice(0,-1):raw
+    const word=places.has(singular)||terms.has(singular)?singular:fix(singular,terms)
     if(common[word]&&['enginer','enginner','lerning'].includes(word))corrections.add(raw+' → '+common[word])
     if(cities.has(word)||rules.cities.includes(word)||word==='india'){
      locations.push(addPlace(word));continue
@@ -162,6 +164,10 @@ export function language(rules){
     if(q==='cloud engineer'&&/\b(?:sales|marketing)\b/.test(title))continue
     if(title===q)return 60
     if((' '+title+' ').includes(' '+q+' ')){best=Math.max(best,48);continue}
+    if(fields.has(q)){
+     if(fields.get(q).test(title))best=Math.max(best,15)
+     continue
+    }
     const words=q.split(' ')
     const has=w=>text.includes(' '+w+' ')||w.length>=3&&!terms.has(w)&&text.includes(' '+w)
     if(words.every(has)){
@@ -179,7 +185,7 @@ export function language(rules){
    }
    return best
   }
-  return {match,years,flags,description,role:[role,intent].filter(Boolean).join(' '),city:city.map(titleCase).join(' or '),corrections:[...corrections]}
+  return {match,years,flags,description,explicitRole:!!role,role:[role,intent].filter(Boolean).join(' '),city:city.map(titleCase).join(' or '),corrections:[...corrections]}
  }
  function suggestions(text){
   const result=new Map()

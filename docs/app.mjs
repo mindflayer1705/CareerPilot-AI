@@ -1,8 +1,10 @@
-import {initAccounts} from './accounts.mjs?v=type1'
+import {explore} from './fields.mjs'
+let browseSeed=Math.floor(Math.random()*2**32)
+import {initAccounts} from './accounts.mjs?v=mix1'
 import {openApplication} from './apply.mjs?v=smart1'
 import {createBrain} from './brain.mjs?v=layered1'
 import {icons} from './icons.mjs'
-import {matcher,intern,starter,trainee,isSenior} from './engine.mjs?v=smart1'
+import {listing,matcher,intern,starter,trainee,isSenior} from './engine.mjs?v=mix1'
 import {readResume} from './read.mjs'
 const $=id=>document.getElementById(id)
 const node=(tag,text,cls)=>{const el=document.createElement(tag);el.textContent=text;if(cls)el.className=cls;return el}
@@ -202,11 +204,15 @@ function render(){
  meaning.hidden=!f.search.trim()&&!f.city.trim()
  meaning.textContent=[query.description&&'Searching for '+query.description,...query.corrections].filter(Boolean).join('   ·   ')
  const visibleJobs=p=>engine.filter(jobs,p,f).filter(({j})=>(!$('fresh').checked||Date.parse(j.date)>=Date.now()-604800000)&&(!$('unsent').checked||!sent(tracker[j.url]?.status)))
- const matches=visibleJobs(all?null:profile)
+ let matches=visibleJobs(all?null:profile)
+ const mixed=(!profile||all)&&!f.search.trim()&&!f.city.trim()&&f.years===''&&!type&&$('order').value==='rank'&&!$('fresh').checked&&!$('unsent').checked
+ if(mixed)matches=explore(matches,browseSeed)
+ $('shuffle').hidden=!mixed
+ $('order').options[0].textContent=mixed?'Mixed fields':'Best match'
  if($('order').value==='recent')matches.sort((a,b)=>(b.j.date||'').localeCompare(a.j.date||''))
  if($('order').value==='experience')matches.sort((a,b)=>(a.j.months??Infinity)-(b.j.months??Infinity))
  filterSummary()
- $('heading').textContent=profile&&!all?'Your matches':'Explore jobs'
+ $('heading').textContent=query.explicitRole?'Search results':profile&&!all?'Your matches':'Explore jobs'
  $('browse').hidden=!profile;$('browse').textContent=all?'Show my matches':'Browse all'
  $('count').textContent=matches.length.toLocaleString()+(f.world?' worldwide':' in India')
  $('results').replaceChildren(...matches.slice(0,shown).map(({j,shared,role,related})=>{
@@ -227,10 +233,14 @@ function render(){
  $('external').hidden=!role;$('links').replaceChildren()
  if(role){
   const q=encodeURIComponent(role+(Number(query.years)===0&&query.years!==''&&!query.flags.has('fresher')?' fresher':'')),l=encodeURIComponent(query.city||(!f.world?'India':''))
+  if(/\b(art|artist|illustrator|design|designer|animation|animator)\b/i.test(role)){
+   $('links').append(link('Behance','https://www.behance.net/joblist?search='+q,'soft'),link('ArtStation','https://www.artstation.com/jobs?query='+q,'soft'))
+  }
   $('links').append(link('LinkedIn','https://www.linkedin.com/jobs/search/?keywords='+q+'&location='+l,'soft'),link('Indeed','https://in.indeed.com/jobs?q='+q+'&l='+l,'soft'),link('Naukri','https://www.naukri.com/'+encodeURIComponent(role.toLowerCase().replace(/\s+/g,'-'))+'-jobs','soft'))
  }
  return matches.length
 }
+$('shuffle').onclick=()=>{browseSeed=Math.floor(Math.random()*2**32);shown=12;render()}
 $('order').onchange=()=>{shown=12;render()}
 let filterTimer
 for(const k of [...fields,'world','fresh','unsent'])$(k).oninput=()=>{shown=12;clearTimeout(filterTimer);filterTimer=setTimeout(filterJobs,180)}
@@ -373,14 +383,14 @@ for(const type of ['dragover','dragleave','drop'])window.addEventListener(type,e
  if(type==='drop'&&!document.querySelector('dialog[open]')&&e.dataTransfer.files[0])analyze(e.dataTransfer.files[0])
 })
 $('privacy').onclick=()=>modal('Privacy & data',node('p','Guest résumés, answers and applications stay in this tab’s session storage. Closing the tab normally clears them. Signed-in workspaces save extracted text, answers and drafts in the account database. The original file is read locally.'),node('p','Account administrators can see member emails and activity totals. Job boards receive network requests for public postings. Applying or using external search links shares information with the destination you choose.'),node('p','Verify requirements and answers before submitting. Never pay a recruiting fee.'),btn('Clear workspace',()=>confirmAction('Clear workspace?','Delete your résumé, answers and all application records in this workspace.',safe(async()=>{await change(()=>({profile:null,tracker:{},answers:{}}));if(!accounts.user)try{sessionStorage.removeItem('cp.guest.hello')}catch{};await restore();message('Workspace cleared.')}))))
-const ready=Promise.all(['rules','feeds','catalog','spotlight'].map(n=>json('./'+n+'.json'))).then(([rules,sources,catalog,extra])=>{
+const ready=Promise.all(['rules','feeds','catalog','spotlight'].map(n=>json('./'+n+'.json?v=mix1'))).then(([rules,sources,catalog,extra])=>{
  engine=matcher(rules);feeds=sources
  asof=catalog.asof.slice(0,10)
  const age=(Date.now()-Date.parse(catalog.asof))/86400000
- jobs=age<21?[...(age<10?extra:[]),...catalog.jobs]:[]
+ jobs=age<21?[...extra.filter(j=>j.date&&Date.now()-Date.parse(j.date)<21*86400000),...catalog.jobs].flatMap(j=>listing(j)):[]
  $('sync').textContent=jobs.length?'Employer listings checked '+asof+'. Refresh to check live boards.':'Fetching current listings…'
  render()
- if(age>=1)refresh(false)
+ if(age>=1)refresh(age>=21)
 }).catch(()=>{$('sync').textContent='Could not load the catalogue. Check your connection and reload.'})
 async function refresh(full=true){
  if(refreshing||!engine)return
@@ -397,12 +407,13 @@ async function refresh(full=true){
    const employer=board.slice(2).replace(/[-_]/g,' ').replace(/^./,s=>s.toUpperCase())
    let count=null
    try{
-    const items=engine.normalize(board,await json(feeds[board]))
+    const items=engine.normalize(board,await json(feeds[board])).flatMap(j=>listing(j))
     const active=new Set(items.map(j=>j.url))
     for(const [url,j] of byUrl)if(j.board===board&&!active.has(url))byUrl.delete(url)
     for(const job of items){
      const old=byUrl.get(job.url)
      if(!old||old.title!==job.title)byUrl.set(job.url,job)
+     else byUrl.set(job.url,{...old,location:job.location,india:job.india,date:job.date||old.date})
     }
     count=items.length;ok++
    }catch{/* Keep the dated catalogue when a board is unreachable. */}

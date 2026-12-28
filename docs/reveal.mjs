@@ -1,5 +1,5 @@
 const profiles=[
- ['bat','Bruce Wayne','nth.che','Nitheesh','The night is yours. Let’s find a role worth staying up for.'],
+ ['bat','Bruce Wayne','nth.iche','Nitheesh','The night is yours. Let’s find a role worth staying up for.'],
  ['cat','Karishuu','K.','Karishma','Take it slow. The right role is worth a second look.'],
  ['red','Dhaneshvar','MindFlayer.','MindFlayer.','Welcome back. Your next opportunity is waiting.'],
  ['sketch','Derin','Dihrin','Derin','Welcome aboard, Dihrin. A new voyage starts with a single line. What will you draw today?'],
@@ -20,20 +20,8 @@ const creature=`<g fill="currentColor">
 // Anchor each decoration to actual glyphs so the position follows the font.
 function lettering(i,name){
  if(i<2)return name+(i===0?svg(bat,'0 0 100 60'):svg(sitting))
- const [start,end]={2:[4,10],3:[4,6],4:[3,4]}[i]
- const art=i===2?svg(creature,'0 50 600 375'):cutout(i===3)
- return name.slice(0,start)+'<span class="perch">'+name.slice(start,end)+
-  '<span id="crest" aria-hidden="true">'+art+'</span></span>'+name.slice(end)
-}
-
-// Use the blue or red channel to lift the white background from the sprite.
-function cutout(pirate){
- const channel=pirate?'0 0 -10':'-10 0 0'
- const crop=pirate?'722 45 438 488':'72 644 452 600'
- return svg(`<defs><filter id="paper" color-interpolation-filters="sRGB">
-  <feColorMatrix values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  ${channel} 0 9.65"/>
-  <feComposite in2="SourceGraphic" operator="in"/>
- </filter></defs><image href="media/profile-art.png" width="1254" height="1254" filter="url(#paper)"/>`,crop)
+ if(i>=3)return name+'<span id="crest" aria-hidden="true"></span>'
+ return 'Mind<span class="perch">Flayer<span id="crest" aria-hidden="true">'+svg(creature,'0 50 600 375')+'</span></span>.'
 }
 const svg=(body,view='0 0 100 100')=>'<svg aria-hidden="true" viewBox="'+view+'">'+body+'</svg>'
 const wing=`<path d="M300 258Q254 187 196 198Q133 121 5 135Q80 154 65 266Q134 232 144 312Q218 254 234 329Q267 307 300 373" fill="#090b17" stroke="#a6beff" stroke-width="1.4"/>
@@ -82,13 +70,14 @@ export async function themeFor(name,email=''){
  }
  const first=name.trim().toLowerCase().split(/\s+/)[0]
  if(!email && ['mindflayer','mindflayer.','dhaneshvar'].includes(first))return 2
+ if(['nitesh','nitish','nithish','nithesh'].includes(first))return 0
  return profiles.findIndex((p,i)=>i!==2 && p[3].toLowerCase()===first)
 }
 
 export function profileReveal(){
  const host=document.createElement('div')
  const root=host.attachShadow({mode:'open'})
- root.innerHTML=`<link rel="stylesheet" href="reveal.css?v=type1"><dialog aria-label="Your profile"><div class="stage"><section id="profilePage">
+ root.innerHTML=`<link rel="stylesheet" href="reveal.css?v=mix1"><dialog aria-label="Your profile"><div class="stage"><section id="profilePage">
 <div class="row"><h2>Your profile</h2><button class="repeat">↻ Replay</button></div>
 <section id="intro" hidden><div class="art"><div class="land"></div><div class="shade"></div><div class="stars"></div><div id="portrait"></div><svg id="scene" viewBox="0 0 600 500"></svg></div>
 <div id="copy"><div id="old">Welcome, <span id="wrong"></span></div><div id="alias"></div></div>
@@ -166,7 +155,7 @@ function draw(sec){
   $('#scene').style.transform='translate(-50%,-50%)'
   $('#trace').style.strokeDashoffset=1-clamp((t-.7)/1.8)
   if(sail){
-   $('#alias').style.clipPath='inset(-150% '+(100-110*clamp((t-2.42)/.84))+'% -40% -20%)'
+   $('#alias').style.clipPath='inset(-150% '+(100-175*clamp((t-2.42)/.84))+'% -40% -20%)'
    const travel=clamp((t-.65)/2.35)
    $('#ship').setAttribute('transform','translate('+(30+540*travel)+' '+(430+12*Math.sin(15*travel))+') rotate('+(10*Math.cos(15*travel))+')')
    $('#ship').style.opacity=clamp((1-travel)*6)

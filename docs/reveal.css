@@ -110,5 +110,14 @@ h2{letter-spacing:-.04em}
 #crest{position:absolute;display:block;pointer-events:none;transform-origin:50% 100%}
 #alias #crest svg{display:block;position:static;transform:none;width:100%;overflow:hidden}
 .red #crest{width:1.04em;left:7%;bottom:85%;color:#ffa78e}
-.sketch #crest{width:.78em;left:9%;bottom:68%}
-.ronin #crest{width:.86em;left:50%;margin-left:-.43em;bottom:63%}
+
+/* Render the original high resolution sprite directly at the edge of the word. */
+:is(.sketch,.ronin) #alias{--badge:min(21cqh,23cqw);margin-top:17cqh;padding-right:calc(.76 * var(--badge))}
+:is(.sketch,.ronin) #crest{
+ width:var(--badge);height:var(--badge);bottom:64%;right:0;
+ border:2px solid var(--tone);border-radius:50%;background:#fff url(media/profile-art.png) no-repeat;
+ background-size:201% 201%;box-shadow:0 0 0 3px #090c14,0 6px 20px #0005;
+}
+.sketch #crest{background-position:right top}
+.ronin #crest{background-position:left bottom}
+.ronin #alias{font-size:min(12cqh,14cqw)}

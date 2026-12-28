@@ -28,3 +28,6 @@ test('Sketch and sword names work for members and guests',async()=>{
   assert.equal(await themeFor('Taruna',email),-1)
  }
 })
+test('Nitesh and previous spellings keep the bat welcome',async()=>{
+ for(const name of ['Nitesh','Nitish Kumar','Nitheesh'])assert.equal(await themeFor(name),0)
+})

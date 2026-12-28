@@ -1,14 +1,26 @@
+import {fieldSkills} from './fields.mjs'
 const escapeRE=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')
-import {language,locationKey} from './language.mjs?v=smart1'
+import {language,locationKey} from './language.mjs?v=mix1'
 const early=/\b(intern(ship)?|trainee|apprentice(ship)?|entry.level|junior|freshers?|new grad|graduate|campus|202[6-9] leadership)\b/i
 const senior=/\b(staff|principal|sr|senior|director|lead|vp|manager|head|ii|iii|iv|architect|executive director)\b/i
 export const isSenior=j=>senior.test(j.title)||/mid.senior|director|executive/i.test(j.level||'')
 export const intern=j=>/\bintern(ship)?\b/i.test(j.title+' '+(j.level||''))
 export const trainee=j=>j.training||/\b(trainee|apprentice(ship)?)\b/i.test(j.title)
 export const starter=j=>!isSenior(j)&&!j.months&&(j.months===0||early.test(j.title+' '+(j.level||'')))
+// Some feeds put the minimum only in the title. Do not mistake a contract duration for experience.
+export function listing(j,now=Date.now()){
+ const title=j.title.replaceAll('_',' ')
+ const day=/\bwalk[ -]?in\b/i.test(title)&&title.match(/\b\d{1,2} [a-z]{3,9} 20\d\d\b/i)
+ if(day && Date.parse(day[0]+' UTC')+86400000<now)return []
+ const requirement=title.match(/\b(\d{1,2})\s*(?:\+|to\s*\d+|[-–]\s*\d+)?\s*(?:yrs?|years?)\b/i)
+ if(requirement&&!/\b(contract|duration|term|bond|commitment|age|old)\b/i.test(title)){
+  j.months=Math.max(j.months||0,Number(requirement[1])*12)
+ }
+ return [j]
+}
 export function matcher(rules){
  const {skills,aliases,titles,cities}=rules
- Object.assign(skills,{'Cloud Engineer':['aws','azure','gcp','cloud computing','kubernetes','terraform'],'Business Analyst':['business analysis','business intelligence','excel','sql','power bi','dashboards','sap'],'Product Analyst':['product analytics','data analysis','sql','a/b testing','excel'],'AI Engineer':['artificial intelligence','machine learning','deep learning','generative ai','nlp'],'Research Analyst':['research','financial analysis','statistics','data analysis']})
+ Object.assign(skills,fieldSkills,{'Cloud Engineer':['aws','azure','gcp','cloud computing','kubernetes','terraform'],'Business Analyst':['business analysis','business intelligence','excel','sql','power bi','dashboards','sap'],'Product Analyst':['product analytics','data analysis','sql','a/b testing','excel'],'AI Engineer':['artificial intelligence','machine learning','deep learning','generative ai','nlp'],'Research Analyst':['research','financial analysis','statistics','data analysis']})
  Object.assign(aliases,{'ms excel':'excel','powerbi':'power bi','data analytics':'data analysis','dashboard':'dashboards','ml':'machine learning','ai':'artificial intelligence','js':'javascript','springboot':'spring boot','sklearn':'scikit-learn','react.js':'react'})
  const reader=language(rules)
  const patterns=Object.entries(skills).map(([role,terms])=>[role,terms,new RegExp('(?:^|[^a-z])(?:'+(titles[role]||escapeRE(role))+'|'+escapeRE(role)+')(?![a-z])','i')])
@@ -49,13 +61,18 @@ export function matcher(rules){
    if(p?.year&&j.years?.length&&!j.years.includes(p.year))continue
    if(f.type==='zero'&&(j.months!==0||isSenior(j))||f.type==='starter'&&!starter(j)||f.type==='intern'&&!intern(j)||f.type==='train'&&!trainee(j)||f.type==='unknown'&&j.months!=null)continue
    const result=p?score(j,p):{points:0,shared:[]}
-   if(p&&!result.points)continue
+   if(p&&!result.points&&!query.explicitRole)continue
    rows.push({j,...result,related:relevance===10||relevance===15,rank:relevance*10+result.points+(starter(j)&&(p?.years===0||!p)?12:0)+(j.months===0?2:0)})
   }
   return rows.sort((a,b)=>b.rank-a.rank||(b.j.date||'').localeCompare(a.j.date||''))
  }
  function normalize(board,data){
   const source=board[0],name=board.slice(2)
+  if(source==='w')return data.jobs.flatMap(x=>{
+   if(!x.country||!x.title||!x.url?.startsWith('https://apply.workable.com/'))return []
+   return [{board,title:x.title,company:data.name,url:x.url,location:[x.city,x.state,x.country].filter(Boolean).join(', '),
+    date:(x.published_on||'').slice(0,10),india:x.country==='India',skills:detect(x.title),level:x.experience||''}]
+  })
   return (data.content||data.jobs||data).flatMap(x=>{
    const smart=source==='s',lever=source==='l',green=source==='g'
    const title=x.name||x.text||x.title
