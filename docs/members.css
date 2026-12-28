@@ -19,7 +19,10 @@ body[data-theme]:not([data-theme=""]) #account{color:var(--accent);border-color:
 [data-theme=sketch] #sigil svg,[data-theme=cat] #sigil svg{scale:.8}
 [data-theme=ronin] #sigil:before{opacity:.36}
 #sigil:hover svg{transform:scale(1.1) rotate(-6deg)}
-.member-spark{position:fixed;top:75px;right:6vw;z-index:11;width:46px;pointer-events:none;fill:var(--accent);color:var(--accent)}
+.secret-name{display:block;color:inherit;font:inherit;letter-spacing:inherit;padding:0}
+.secret-name:hover{color:var(--accent)}
+.secret-name,#shuffle,.jobtop .iconbtn{position:relative;overflow:visible}
+.member-spark{position:absolute;top:50%;left:50%;translate:-50% -50%;z-index:11;width:25px;pointer-events:none;fill:var(--accent);color:var(--accent)}
 @media(prefers-reduced-motion:no-preference){
  #sigil:after{animation:orbit-mark 54s linear infinite}
  #sigil svg{animation:float-mark 5s ease-in-out infinite alternate}
@@ -68,3 +71,6 @@ body[data-theme=red] #nav{gap:clamp(12px,1.7vw,28px)}
  #ledger tr+tr{border-top:3px solid var(--accent)}
  #dashboardPage h2{font-size:21px}
 }
+
+.member-spark svg{display:block;width:100%;height:auto;filter:drop-shadow(0 1px 3px #0009)}
+.card:has(.member-spark){position:relative;z-index:2}

@@ -83,7 +83,16 @@ function updateBadge(){
  $('dashboard').textContent=person?.roleError?'Retry dashboard access':'Member dashboard'
  $('myResume').textContent=profile?'Résumé studio':'Upload résumé'
  $('myPaste').hidden=!!profile
- $('aliasTitle').textContent=person?alias:''
+ const title=$('aliasTitle')
+ if(theme){
+  const secret=btn(alias,()=>{
+   const line=$('dispatch')
+   const words=['The night shift has begun.','You found my ninth life.','The gate is open.','Next stop, the Grand Line.','Hesitation is defeat.']
+   line.textContent=line.textContent===theme.hint?words[person.theme]:theme.hint
+   burst(secret)
+  },'secret-name')
+  title.replaceChildren(secret)
+ }else title.textContent=person?alias:''
  $('dispatch').textContent=person?(theme?.hint||'Welcome back'):''
  $('sigil').hidden=!theme
  if(document.body.dataset.theme!==(theme?.id||'')){
@@ -192,23 +201,27 @@ async function record(job,patch,reuse){
   else next[job.url]={job,...next[job.url],...patch,updatedAt:new Date().toISOString()}
   return {tracker:next,...(reuse?{answers:reuse}:{})}
  })
- if(patch?.status==='saved'&&!motion.matches){
-  const theme=signature(accounts?.user?.theme)
-  if(theme)for(let i=0;i<4;i++){
-   const spark=node('span','','member-spark')
-   spark.setAttribute('aria-hidden','true')
-   spark.innerHTML=theme.art
-   document.body.append(spark)
-   const flight=spark.animate([
-    {transform:'translateY(70px) scale(.2)',opacity:0},
-    {opacity:1,offset:.25},
-    {transform:'translate('+(-55*i)+'px,-70px) rotate('+(i*24-42)+'deg)',opacity:0}
-   ],{duration:1250,delay:i*95,fill:'both',easing:'ease-out'})
-   flight.onfinish=()=>spark.remove()
-  }
- }
  brain.event(patch?.status==='applied'?'applied':'saved',job.company+' · '+(patch?statuses[tracker[job.url].status]:'Removed'))
  if(page()==='tracker')drawTracker();else render()
+}
+// Attach each burst to the current control so it follows scrolling and layout changes.
+function burst(button){
+ const theme=signature(accounts?.user?.theme)
+ if(!theme||motion.matches||!button||button.hidden)return
+ button.querySelectorAll('.member-spark').forEach(el=>el.remove())
+ const up=button.getBoundingClientRect().top>80?-1:1
+ for(const [x,y] of [[-39,32],[-17,56],[12,49],[29,23]]){
+  const spark=node('span','','member-spark')
+  spark.setAttribute('aria-hidden','true')
+  spark.innerHTML=theme.art
+  button.append(spark)
+  const flight=spark.animate([
+   {transform:'scale(.2)',opacity:0},
+   {opacity:1,offset:.22},
+   {transform:'translate('+x+'px,'+up*y+'px) rotate('+x+'deg)',opacity:0}
+  ],{duration:900,fill:'both',easing:'ease-out'})
+  flight.onfinish=flight.oncancel=()=>spark.remove()
+ }
 }
 const apply=safe(async j=>{
  const id=epoch,entry=tracker[j.url]
@@ -225,8 +238,12 @@ function card(j,shared=[],role='',tracking=false){
  const save=btn('',safe(async()=>{
   if(entry&&entry.status!=='saved'&&!tracking){location.hash='tracker';return}
   if(tracking)return confirmAction('Remove this application?','This also deletes its saved draft and interview details.',safe(()=>record(j,null)))
-  await record(j,entry?null:{status:'saved'});message(entry?'Removed from saved jobs':'Saved to Applications')
+  await record(j,entry?null:{status:'saved'})
+  // Saving re-renders the results and replaces the clicked bookmark.
+  if(!entry&&page()==='jobs')burst([...$('results').querySelectorAll('.saved')].find(b=>b.dataset.job===j.url))
+  message(entry?'Removed from saved jobs':'Saved to Applications')
  }),'iconbtn'+(entry?' saved':''),tracking?'trash-2':entry?'bookmark-check':'bookmark')
+ if(!tracking)save.dataset.job=j.url
  save.title=tracking?'Remove from tracker':!entry?'Save job':entry.status==='saved'?'Unsave job':'Show in Applications'
  save.setAttribute('aria-label',save.title+' · '+j.company);top.append(co,save)
  const city=node('p',j.location,'meta');city.prepend(icon('map-pin'))
@@ -322,7 +339,7 @@ function render(){
  }
  return matches.length
 }
-$('shuffle').onclick=()=>{browseSeed=Math.floor(Math.random()*2**32);shown=12;render()}
+$('shuffle').onclick=()=>{browseSeed=Math.floor(Math.random()*2**32);shown=12;render();burst($('shuffle'))}
 $('order').onchange=()=>{shown=12;render()}
 let filterTimer
 for(const k of [...fields,'world','fresh','unsent'])$(k).oninput=()=>{shown=12;clearTimeout(filterTimer);filterTimer=setTimeout(filterJobs,180)}
