@@ -113,3 +113,7 @@ footer.wrap{border-top:1px solid var(--line);padding:22px 0 36px;color:#aaaab0;f
 @keyframes cp-turn{to{transform:rotate(1turn)}}
 /* Keep navigation in view on direct links to interior pages. */
 main>.interior{scroll-margin-top:85px}
+#meaning,.word-help{font-size:.86rem;color:#cfc5ff;overflow-wrap:anywhere}
+#meaning{margin:12px 0 4px}
+.word-help:not(:empty){display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:8px 0 18px}
+.word-help span{width:100%}

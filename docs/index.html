@@ -11,11 +11,11 @@
 <link rel="icon" href="media/mark.svg">
 <link rel="preload" href="media/7.webp" as="image">
 <link rel="preload" href="media/manrope.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=layered1">
+<link rel="stylesheet" href="style.css?v=smart1">
 <link rel="stylesheet" href="accounts.css">
 <link rel="stylesheet" href="apply.css">
 <link rel="stylesheet" href="brain.css?v=layered1">
-<script src="app.mjs?v=layered1" type="module"></script>
+<script src="app.mjs?v=smart1" type="module"></script>
 </head>
 <body class="home">
 <header id="top"><div class="wrap row">
@@ -46,15 +46,15 @@
 <div class="row sectionTitle"><div class="titleline"><h2 id="heading">Explore jobs</h2><span id="count" aria-live="polite"></span></div>
 <div class="tools"><button id="browse" class="soft" hidden>Browse all</button><button class="textbtn" id="refresh"><i data-icon="refresh-cw"></i><span>Refresh jobs</span></button></div></div>
 <div class="searchbar">
-<label><i data-icon="search"></i><input type="search" id="search" aria-label="Role, skill or company" placeholder="Job title, skill or company"></label>
-<label><i data-icon="map-pin"></i><input type="search" id="city" aria-label="Location" placeholder="City or remote"></label>
+<label><i data-icon="search"></i><input type="search" id="search" aria-label="Role, skill or company" maxlength="220" placeholder="Try cloud engineer in Bengaluru"></label>
+<label><i data-icon="map-pin"></i><input type="search" id="city" aria-label="Location" maxlength="120" placeholder="City or remote"></label>
 <label><i data-icon="briefcase-business"></i><input id="years" aria-label="Experience in years" type="number" min="0" max="60" step="0.5" placeholder="Years of experience"></label>
 <button class="soft" id="filters" aria-expanded="false"><i data-icon="sliders-horizontal"></i>Filters</button>
 </div>
 <div id="extra" hidden class="subfilters"><label><input id="world" type="checkbox"> Include overseas</label><label><input id="fresh" type="checkbox"> Posted in the last 7 days</label><label><input id="unsent" type="checkbox"> Hide applications sent</label><button class="textbtn" id="reset">Reset filters</button></div>
 <div class="tabs" id="types"><button data-type="" class="selected">All jobs</button><button data-type="zero">Freshers</button><button data-type="starter">Entry level</button><button data-type="intern">Internships</button><button data-type="train">Training & trainees</button><button data-type="unknown">Experience unstated</button></div>
 <div class="filter-summary" id="summary" hidden></div>
-<div class="job-tools"><div><p id="sync" role="status">Checking listings…</p><a href="#agent" id="watch">View live activity ↗</a></div>
+<p id="meaning" role="status" hidden></p><div class="job-tools"><div><p id="sync" role="status">Checking listings…</p><a href="#agent" id="watch">View live activity ↗</a></div>
 <label>Sort by <select id="order"><option value="rank">Best match</option><option value="recent">Newest first</option><option value="experience">Least experience</option></select></label></div>
 <div id="results"></div>
 <button class="soft" id="more" hidden>Show more jobs</button>
@@ -62,7 +62,7 @@
 </section></div></section>
 <section id="tracker" class="page wrap interior" hidden><div class="row"><h2>Applications</h2><button id="export" class="soft"><i data-icon="download"></i>Export CSV</button></div><p id="storage"></p><div id="stats"></div><div id="statusTabs" class="tabs"></div><div id="tracked"></div><div class="split"><section class="pane"><h3>Interview calendar</h3><div id="calendar"></div></section><section class="pane"><h3>Company directory</h3><div id="companies"></div></section></div></section>
 <section id="resume" class="page wrap interior" hidden><div class="row"><h2>Résumé studio</h2><button class="primary" id="replace"><i data-icon="upload"></i>Upload résumé</button></div><p>Review the text and skills used for matching. Add missing details before creating a draft.</p>
-<div class="split studio"><section class="pane"><label for="master">Master résumé</label><textarea id="master" rows="16" maxlength="120000" placeholder="Paste your full résumé here" spellcheck="false"></textarea>
+<div class="split studio"><section class="pane"><label for="master">Master résumé</label><textarea id="master" rows="16" maxlength="120000" placeholder="Paste your full résumé here" spellcheck="true"></textarea>
 <div class="actions"><button id="update" class="primary">Update matches</button><button id="erase" class="soft">Clear résumé</button></div></section>
 <div><section class="pane"><h3>Profile</h3><div id="traits"></div><label for="grad">Graduation year</label><input id="grad" type="number" min="1950" max="2100" placeholder="Optional"><label for="work">Years of experience</label><input id="work" type="number" min="0" max="60" step=".5" placeholder="Optional"><button class="soft" id="updateYears">Save experience</button></section>
 <section class="pane"><h3>Saved answers</h3><p id="answerCount"></p><button id="forget" class="soft">Clear saved answers</button></section></div></div>
@@ -71,7 +71,7 @@
 </main>
 <footer class="wrap row"><span>CareerPilot</span><button class="textbtn" id="privacy"><i data-icon="shield-check"></i>Privacy &amp; data</button></footer>
 <input type="file" id="file" accept=".pdf,.docx,.txt" hidden>
-<dialog id="editor" class="cpbox"><form method="dialog"><div class="row"><h2>Paste your résumé</h2><button class="iconbtn" aria-label="Close"><i data-icon="x"></i></button></div></form><textarea id="text" rows="8" maxlength="120000" aria-label="Résumé text" spellcheck="false" placeholder="Paste your résumé or list your skills…"></textarea><button class="primary" id="match">Find matches</button></dialog>
+<dialog id="editor" class="cpbox"><form method="dialog"><div class="row"><h2>Paste your résumé</h2><button class="iconbtn" aria-label="Close"><i data-icon="x"></i></button></div></form><textarea id="text" rows="8" maxlength="120000" aria-label="Résumé text" spellcheck="true" placeholder="Paste your résumé or list your skills…"></textarea><button class="primary" id="match">Find matches</button></dialog>
 <dialog id="progress" class="cpbox"><div class="spinner" aria-hidden="true"></div><h2 id="stage" role="status">Reading your résumé</h2><p id="quote"></p><button class="textbtn" id="cancel">Cancel</button></dialog>
 <dialog id="modal" class="cpbox"><form method="dialog"><div class="row"><h2 id="subject"></h2><button class="iconbtn" aria-label="Close"><i data-icon="x"></i></button></div></form><div id="content"></div></dialog>
 <div id="notice" hidden role="status"></div><div id="dropping" hidden>Drop your résumé to match jobs</div>

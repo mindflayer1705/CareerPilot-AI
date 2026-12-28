@@ -1,5 +1,5 @@
 const escapeRE=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')
-const words=s=>String(s).toLowerCase().replace(/bengaluru/g,'bangalore').replace(/gurugram/g,'gurgaon').replace(/[-_/]+/g,' ')
+import {language,locationKey} from './language.mjs?v=smart1'
 const early=/\b(intern(ship)?|trainee|apprentice(ship)?|entry.level|junior|freshers?|new grad|graduate|campus|202[6-9] leadership)\b/i
 const senior=/\b(staff|principal|sr|senior|director|lead|vp|manager|head|ii|iii|iv|architect|executive director)\b/i
 export const isSenior=j=>senior.test(j.title)||/mid.senior|director|executive/i.test(j.level||'')
@@ -8,8 +8,9 @@ export const trainee=j=>j.training||/\b(trainee|apprentice(ship)?)\b/i.test(j.ti
 export const starter=j=>!isSenior(j)&&!j.months&&(j.months===0||early.test(j.title+' '+(j.level||'')))
 export function matcher(rules){
  const {skills,aliases,titles,cities}=rules
- Object.assign(skills,{'Business Analyst':['business analysis','business intelligence','excel','sql','power bi','dashboards','sap'],'Product Analyst':['product analytics','data analysis','sql','a/b testing','excel'],'AI Engineer':['artificial intelligence','machine learning','deep learning','generative ai','nlp'],'Research Analyst':['research','financial analysis','statistics','data analysis']})
+ Object.assign(skills,{'Cloud Engineer':['aws','azure','gcp','cloud computing','kubernetes','terraform'],'Business Analyst':['business analysis','business intelligence','excel','sql','power bi','dashboards','sap'],'Product Analyst':['product analytics','data analysis','sql','a/b testing','excel'],'AI Engineer':['artificial intelligence','machine learning','deep learning','generative ai','nlp'],'Research Analyst':['research','financial analysis','statistics','data analysis']})
  Object.assign(aliases,{'ms excel':'excel','powerbi':'power bi','data analytics':'data analysis','dashboard':'dashboards','ml':'machine learning','ai':'artificial intelligence','js':'javascript','springboot':'spring boot','sklearn':'scikit-learn','react.js':'react'})
+ const reader=language(rules)
  const patterns=Object.entries(skills).map(([role,terms])=>[role,terms,new RegExp('(?:^|[^a-z])(?:'+(titles[role]||escapeRE(role))+'|'+escapeRE(role)+')(?![a-z])','i')])
  const vocab=[...new Set([...Object.values(skills).flat(),...Object.keys(aliases)])].sort((a,b)=>b.length-a.length)
  const lexicon=new RegExp('(?<![a-z0-9+#])('+vocab.map(escapeRE).join('|')+')(?![a-z0-9+#])','gi')
@@ -36,17 +37,20 @@ export function matcher(rules){
   return {points,shared,role:role?.[0]}
  }
  function filter(jobs,p,f){
-  const q=words(f.search.trim()),city=words(f.city.trim())
+  const query=f.query||reader.interpret(jobs,f)
+  const {years,flags}=query
   const rows=[]
   for(const j of jobs){
-   if(!f.world&&!j.india||city&&!words(j.location).includes(city))continue
-   if(q&&!words([j.company,j.title,...j.skills].join(' ')).includes(q))continue
-   if(f.years!==''&&(j.months>Number(f.years)*12||Number(f.years)===0&&isSenior(j)))continue
+   if(!f.world&&!j.india)continue
+   if(years!==''&&(j.months>Number(years)*12||Number(years)===0&&isSenior(j)))continue
+   if(flags.size&&!(flags.has('fresher')&&starter(j)||flags.has('intern')&&intern(j)||flags.has('train')&&trainee(j)))continue
+   const relevance=query.match(j)
+   if(relevance<0)continue
    if(p?.year&&j.years?.length&&!j.years.includes(p.year))continue
    if(f.type==='zero'&&(j.months!==0||isSenior(j))||f.type==='starter'&&!starter(j)||f.type==='intern'&&!intern(j)||f.type==='train'&&!trainee(j)||f.type==='unknown'&&j.months!=null)continue
    const result=p?score(j,p):{points:0,shared:[]}
    if(p&&!result.points)continue
-   rows.push({j,...result,rank:result.points+(starter(j)&&(p?.years===0||!p)?12:0)+(j.months===0?2:0)})
+   rows.push({j,...result,related:relevance===10||relevance===15,rank:relevance*10+result.points+(starter(j)&&(p?.years===0||!p)?12:0)+(j.months===0?2:0)})
   }
   return rows.sort((a,b)=>b.rank-a.rank||(b.j.date||'').localeCompare(a.j.date||''))
  }
@@ -62,8 +66,8 @@ export function matcher(rules){
    const exp=[...body.matchAll(/\b(\d{1,2})\+?\s*(?:[-–]\s*\d+)?\s*(?:years?|yrs?)\s+(?:of\s+)?(?:professional |relevant |work )?experience/gi)].map(m=>Number(m[1])*12)
    const months=exp.length?Math.max(...exp):/\b(no (?:prior )?experience required|freshers? welcome)\b/i.test(body)?0:null
    const date=x.releasedDate||x.first_published||x.publishedAt||x.createdAt
-   return [{board,title,location,url,company:x.company?.name||name[0].toUpperCase()+name.slice(1),india:smart||india.test(location),date:date?new Date(date).toISOString().slice(0,10):'',skills:detect(title+' '+body),months,level:x.experienceLevel?.label,training:/structured training|training provided|on.the.job training/i.test(body)}]
+   return [{board,title,location,url,company:x.company?.name||name[0].toUpperCase()+name.slice(1),india:smart||india.test(location)||india.test(locationKey(location)),date:date?new Date(date).toISOString().slice(0,10):'',skills:detect(title+' '+body),months,level:x.experienceLevel?.label,training:/structured training|training provided|on.the.job training/i.test(body)}]
   })
  }
- return {analyze,filter,normalize}
+ return {analyze,filter,normalize,...reader}
 }

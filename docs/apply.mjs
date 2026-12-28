@@ -101,7 +101,7 @@ function check(container,title,value=false){
   label.append(box,document.createTextNode(title));container.append(label);return box
 }
 
-export async function openApplication({job,profile,answers={},draft={},status='draft',onSave}){
+export async function openApplication({spelling,language,job,profile,answers={},draft={},status='draft',onSave}){
   if(document.querySelector('.cp-application'))return
   const url=new URL(job.url)
   if(!['https:','http:'].includes(url.protocol))throw Error('Invalid job link')
@@ -133,6 +133,15 @@ export async function openApplication({job,profile,answers={},draft={},status='d
     dirty=true; tell('')
   }
   dialog.addEventListener('input',changed)
+  // Assist written answers without changing names, URLs or saved responses.
+  const assisted=new WeakSet()
+  dialog.addEventListener('focusin',event=>{
+    const field=event.target
+    if(spelling&&field.tagName==='TEXTAREA'&&!field.readOnly&&!assisted.has(field)){
+      assisted.add(field)
+      spelling(field)()
+    }
+  })
   dialog.addEventListener('close',()=>{ctl.abort();state.textContent='';dialog.remove()},{once:true})
   identity.append(el('p','Review extracted details. Save draft keeps this application in your workspace. Tick only the answers you want reused on future applications.'))
   const grid=el('div','','cp-fields')
@@ -140,6 +149,18 @@ export async function openApplication({job,profile,answers={},draft={},status='d
   for(const [name,label] of Object.entries(details)){
     const cell=el('div');grid.append(cell)
     input[name]=field(cell,label,draft.fields?.[name]??answers.fields?.[name]??info.fields[name])
+    if(name==='city'&&language){
+      const suggest=button('',()=>{
+        input.city.value=suggest.dataset.value;changed();suggest.hidden=true
+      })
+      function checkCity(){
+        const value=clean(input.city.value,120),city=language.cityName(value)
+        suggest.hidden=!city||city.toLowerCase()===value.toLowerCase()||/[,0-9]/.test(value)
+        suggest.textContent='Use '+city
+        suggest.dataset.value=city
+      }
+      cell.append(suggest);input.city.addEventListener('input',checkCity);checkCity()
+    }
     remember[name]=check(cell,'Reuse',!!answers.fields?.[name])
   }
   identity.append(el('h3','Make it specific'))

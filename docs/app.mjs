@@ -1,8 +1,8 @@
 import {initAccounts} from './accounts.mjs'
-import {openApplication} from './apply.mjs'
+import {openApplication} from './apply.mjs?v=smart1'
 import {createBrain} from './brain.mjs?v=layered1'
 import {icons} from './icons.mjs'
-import {matcher,intern,starter,trainee,isSenior} from './engine.mjs'
+import {matcher,intern,starter,trainee,isSenior} from './engine.mjs?v=smart1'
 import {readResume} from './read.mjs'
 const $=id=>document.getElementById(id)
 const node=(tag,text,cls)=>{const el=document.createElement(tag);el.textContent=text;if(cls)el.className=cls;return el}
@@ -76,6 +76,7 @@ async function restore(){
  if(!accounts)return
  const id=++epoch;serial++;locked=true;profile=null;tracker={};answers={};all=false;tab=''
  for(const dialog of document.querySelectorAll('dialog[open]:not(.cp-account)'))dialog.close()
+ for(const box of document.querySelectorAll('.word-help'))box.replaceChildren()
  for(const k of ['master','text','grad','work'])$(k).value=''
  for(const k of ['content','tracked','stats','calendar','companies','skills','traits','compare','target','tip','notice','answerCount'])$(k).replaceChildren()
  brain.event('idle');reset();updateBadge();route()
@@ -130,7 +131,7 @@ async function record(job,patch,reuse){
 const apply=safe(async j=>{
  const id=epoch,entry=tracker[j.url]
  brain.event('draft',j.company+' · '+j.title)
- await openApplication({job:j,profile:profile||{},answers,draft:entry?.draft,status:sent(entry?.status)?'applied':'draft',onSave:async({answers,draft,status})=>{
+ await openApplication({spelling,language:engine,job:j,profile:profile||{},answers,draft:entry?.draft,status:sent(entry?.status)?'applied':'draft',onSave:async({answers,draft,status})=>{
   if(id!==epoch)throw Error('Account changed')
   const prev=tracker[j.url]?.status
   await record(j,{draft,status:sent(prev)&&status==='applied'?prev:status},answers)
@@ -196,21 +197,36 @@ function render(){
  if(!engine)return
  const f=Object.fromEntries(fields.map(k=>[k,$(k).value]))
  f.world=$('world').checked;f.type=type
- const matches=engine.filter(jobs,all?null:profile,f).filter(({j})=>(!$('fresh').checked||Date.parse(j.date)>=Date.now()-604800000)&&(!$('unsent').checked||!sent(tracker[j.url]?.status)))
+ const query=f.query=engine.interpret(jobs,f)
+ const meaning=$('meaning')
+ meaning.hidden=!f.search.trim()&&!f.city.trim()
+ meaning.textContent=[query.description&&'Searching for '+query.description,...query.corrections].filter(Boolean).join('   ·   ')
+ const visibleJobs=p=>engine.filter(jobs,p,f).filter(({j})=>(!$('fresh').checked||Date.parse(j.date)>=Date.now()-604800000)&&(!$('unsent').checked||!sent(tracker[j.url]?.status)))
+ const matches=visibleJobs(all?null:profile)
  if($('order').value==='recent')matches.sort((a,b)=>(b.j.date||'').localeCompare(a.j.date||''))
  if($('order').value==='experience')matches.sort((a,b)=>(a.j.months??Infinity)-(b.j.months??Infinity))
  filterSummary()
  $('heading').textContent=profile&&!all?'Your matches':'Explore jobs'
  $('browse').hidden=!profile;$('browse').textContent=all?'Show my matches':'Browse all'
  $('count').textContent=matches.length.toLocaleString()+(f.world?' worldwide':' in India')
- $('results').replaceChildren(...matches.slice(0,shown).map(({j,shared,role})=>card(j,shared,role)))
- if(!matches.length)$('results').append(node('p','No jobs match these filters. Try a different role, reset filters or browse all jobs.','blank'))
+ $('results').replaceChildren(...matches.slice(0,shown).map(({j,shared,role,related})=>{
+  const item=card(j,shared,role)
+  if(related)item.querySelector('.tags').append(node('span','Related role','tag hit'))
+  return item
+ }))
+ if(!matches.length){
+  const empty=node('div','','blank')
+  const other=profile&&!all?visibleJobs(null).length:0
+  empty.append(node('p',other?'No résumé matches. More jobs fit your search and filters.':'No jobs match these filters. Try another role or city.'))
+  if(other)empty.append(btn('See '+other+' outside my résumé matches',()=>$('browse').click()))
+  $('results').append(empty)
+ }
  $('more').hidden=matches.length<=shown
  $('more').textContent='Show '+Math.min(12,Math.max(0,matches.length-shown))+' more · '+Math.min(shown,matches.length)+' of '+matches.length
- const role=f.search.trim()||profile?.roles[0]||profile?.found[0]
+ const role=query.role||profile?.roles[0]||profile?.found[0]
  $('external').hidden=!role;$('links').replaceChildren()
  if(role){
-  const q=encodeURIComponent(role+(f.years==='0'?' fresher':'')),l=encodeURIComponent(f.city||(!f.world?'India':''))
+  const q=encodeURIComponent(role+(Number(query.years)===0&&query.years!==''&&!query.flags.has('fresher')?' fresher':'')),l=encodeURIComponent(query.city||(!f.world?'India':''))
   $('links').append(link('LinkedIn','https://www.linkedin.com/jobs/search/?keywords='+q+'&location='+l,'soft'),link('Indeed','https://in.indeed.com/jobs?q='+q+'&l='+l,'soft'),link('Naukri','https://www.naukri.com/'+encodeURIComponent(role.toLowerCase().replace(/\s+/g,'-'))+'-jobs','soft'))
  }
  return matches.length
@@ -250,8 +266,30 @@ $('export').onclick=()=>{
  const rows=[['Company','Title','Status','Application URL','Interview time','Last updated'],...Object.values(tracker).map(e=>[e.job.company,e.job.title,e.status,e.job.url,e.time||'',e.updatedAt])]
  download('careerpilot.csv',rows.map(r=>r.map(v=>'"'+String(v).replace(/^([\s]*[=+@-])/,"'$1").replaceAll('"','""')+'"').join(',')).join('\r\n'),'text/csv')
 }
+function spelling(field){
+ let box=document.createElement('div')
+ box.className='word-help'
+ field.after(box)
+ let timer
+ function update(){
+  box.replaceChildren()
+  if(!engine)return
+  for(const [word,fix] of engine.suggestions(field.value)){
+   box.append(btn(word+' → '+fix,()=>{
+    field.value=field.value.replace(new RegExp('\\b'+word+'\\b','i'),()=>fix)
+    field.dispatchEvent(new Event('input',{bubbles:true}))
+    update()
+   },'filter-pill'))
+  }
+  if(box.childElementCount)box.prepend(node('span','Review spelling · Select to replace one occurrence.'))
+ }
+ field.addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(update,350)})
+ return update
+}
+const updateMaster=spelling($('master')),updatePaste=spelling($('text'))
 function studio(){
  $('master').value=profile?.text||'';$('grad').value=profile?.year||'';$('work').value=profile?.years??''
+ updateMaster()
  $('traits').replaceChildren(...(profile?.found||[]).map(s=>node('span',label(s),'tag hit')))
  $('answerCount').textContent=(Object.keys(answers.fields||{}).length+(answers.custom?.length||0))+' approved answers. Clearing these keeps existing drafts.'
  $('target').replaceChildren(new Option('Select a tracked role',''),...Object.values(tracker).map(({job:j})=>new Option(j.company+' · '+j.title,j.url)))
@@ -304,6 +342,10 @@ async function analyze(file,input){
   if(!text.trim()||!/[a-z]{2}/i.test(text))throw Error('No readable text. For scanned PDFs, use Paste text.')
   if(text.length>120000)throw Error('Please reduce your résumé to 120,000 characters.')
   const result=engine.analyze(text)
+  if(!result.found.length&&!result.roles.length&&engine.suggestions(text).length){
+   $('text').value=text;updatePaste();$('progress').close();$('editor').showModal()
+   brain.event('error','Review spelling before matching.');return
+  }
   if(!result.found.length&&!result.roles.length)throw Error('No familiar skills found. Paste text with a role or specific skills.')
   $('stage').textContent='Matching your skills'
   brain.event('skills',result.found.length+' skills identified.')
@@ -321,7 +363,7 @@ async function analyze(file,input){
 }
 $('choose').onclick=$('replace').onclick=()=>$('file').click()
 $('file').onchange=()=>{const file=$('file').files[0];$('file').value='';if(file)analyze(file)}
-$('paste').onclick=()=>$('editor').showModal()
+$('paste').onclick=()=>{updatePaste();$('editor').showModal()}
 $('match').onclick=()=>{const text=$('text').value;$('editor').close();analyze(null,text)}
 $('update').onclick=()=>analyze(null,$('master').value)
 $('cancel').onclick=$('progress').oncancel=()=>{serial++;$('progress').close();brain.event('idle')}
