@@ -1,5 +1,5 @@
 import {profileReveal,themeFor} from './reveal.mjs'
-import { accountConfig } from './config.mjs?v=welcome1'
+import { accountConfig } from './config.mjs?v=mumbai1'
 import {displayName,welcomeDialog} from './welcome.mjs?v=welcome1'
 
 const GUEST_KEY = 'careerpilot.guest.v1'
@@ -193,15 +193,9 @@ export async function initAccounts({onChange = () => {}} = {}) {
     }
   }
 
-  function open() {
-    if (!configured || !auth) {
-      const {body} = shell('Sign in', authError || 'Email and Google sign-in are awaiting setup. You can still explore jobs as a guest.')
-      for(const title of ['Continue with Google','Sign in with email']){
-        const unavailable=action(title,()=>{})
-        unavailable.disabled=true
-        unavailable.classList.add('cp-provider')
-        body.append(unavailable)
-      }
+  function guest(){
+      const {body}=shell('Guest workspace',authError || 'Use this browser tab without creating an account.')
+      if(auth)body.append(action('Back to sign in',()=>{mode='login';open()}))
       const form=element('form')
       const label=element('label','Guest name (optional)')
       const name=element('input')
@@ -226,8 +220,10 @@ export async function initAccounts({onChange = () => {}} = {}) {
         else welcome.show(value,count,true)
       }
       body.append(form,element('p','Guest work stays in this tab. Close it to end the guest session.','cp-footnote'))
-      return
-    }
+  }
+
+  function open() {
+    if (!configured || !auth) return guest()
     if (recovery && user) mode = 'new-password'
     else if (user) {
       const {body,status,stamp} = shell('Your account', user.name+' · '+user.email)
@@ -246,7 +242,7 @@ export async function initAccounts({onChange = () => {}} = {}) {
     } else if (mode==='new-password') mode='login'
     const modes = {
       login:['Welcome back','Sign in to your CareerPilot workspace.','Sign in'],
-      signup:['Create an account','Save your job tracker and approved answers across devices.','Create account'],
+      signup:['Create an account','Your résumé text, tracker and answers sync across devices. Admins see your email, sign-in dates and application totals.','Create account'],
       recover:['Reset your password','We’ll email you a secure recovery link. Open it in this browser.','Send recovery email'],
       'new-password':['Choose a new password','Use at least eight characters.','Update password']
     }
@@ -290,9 +286,10 @@ export async function initAccounts({onChange = () => {}} = {}) {
       finally{submit.disabled=false;form.removeAttribute('aria-busy')}
     }
     if (mode==='new-password') return
+    if(mode==='signup'||mode==='recover')body.append(element('p','Email delivery is currently limited to project team members. You can still browse as a guest.','cp-footnote'))
     const nav=element('div','','cp-nav')
     function switchMode(name,label) {nav.append(action(label,()=>{mode=name;open()}))}
-    if(mode==='login'){switchMode('signup','Create an account');switchMode('recover','Forgot password?')}
+    if(mode==='login'){switchMode('signup','Create an account');switchMode('recover','Forgot password?');nav.append(action('Continue as guest',guest))}
     else switchMode('login','Back to sign in')
     body.append(nav)
     if(accountConfig.googleSignIn && (mode==='login'||mode==='signup')){
