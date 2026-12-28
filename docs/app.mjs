@@ -1,3 +1,4 @@
+import {createSecrets} from "./secrets.mjs?v=stars1"
 import {signature} from './reveal.mjs?v=portal2'
 import {experience} from './experience.mjs'
 import {explore} from './fields.mjs'
@@ -34,6 +35,7 @@ function startVisualization(){
 }
 const brain=startVisualization()
 function message(text){clearTimeout(toast);$('notice').textContent=text;$('notice').hidden=false;toast=setTimeout(()=>$('notice').hidden=true,4200)}
+const syncSecrets=createSecrets(message)
 function modal(title,...items){$('subject').textContent=title;$('content').replaceChildren(...items);$('modal').showModal()}
 function confirmAction(title,info,run){modal(title,node('p',info),btn('Confirm',()=>{$('modal').close();run()},'primary'))}
 const page=()=>location.hash==='#dashboard'&&accounts?.isAdmin?'dashboardPage':['tracker','resume','agent'].includes(location.hash.slice(1))?location.hash.slice(1):'jobs'
@@ -76,6 +78,7 @@ function updateBadge(){
  document.querySelector('.spec').textContent='PDF, DOCX or TXT · 10 MB · '+(accounts?.user?'Text saved to your account':'Saved in this tab')
  $('admin').hidden=!accounts?.isAdmin
  const person=accounts?.user, theme=signature(person?.theme)
+ syncSecrets(person,theme)
  const alias=theme?.alias||person?.name?.split(' ')[0]||'Sign in'
  $('who').textContent=alias
  $('member').hidden=!person

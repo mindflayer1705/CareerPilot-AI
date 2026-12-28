@@ -74,3 +74,9 @@ body[data-theme=red] #nav{gap:clamp(12px,1.7vw,28px)}
 
 .member-spark svg{display:block;width:100%;height:auto;filter:drop-shadow(0 1px 3px #0009)}
 .card:has(.member-spark){position:relative;z-index:2}
+#starTrail{display:block;padding:8px 0;margin-top:8px;color:var(--accent);font-size:14px;letter-spacing:.08em;background:transparent}
+#starTrail:hover{color:white}
+.secret-sky{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:12;color:var(--accent);fill:currentColor}
+.secret-sky span{position:absolute;top:0;left:0;width:clamp(20px,3vw,42px);margin-left:-12px}
+.secret-sky div{position:absolute;inset:0;margin:auto;width:min(42vw,240px);height:fit-content;filter:drop-shadow(0 0 22px var(--glow))}
+.secret-sky svg{display:block;width:100%}
