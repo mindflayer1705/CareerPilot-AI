@@ -2,7 +2,7 @@ const profiles=[
  ['bat','Bruce Wayne','nth.che','Nitheesh','The night is yours. Let’s find a role worth staying up for.'],
  ['cat','Karishuu','K.','Karishma','Take it slow. The right role is worth a second look.'],
  ['red','Dhaneshvar','MindFlayer.','MindFlayer.','Welcome back. Your next opportunity is waiting.'],
- ['sketch','Derin','Dihrin','Derin','Welcome aboard, Dihrin. What will you sketch into your next chapter?'],
+ ['sketch','Derin','Dihrin','Derin','Welcome aboard, Dihrin. A new voyage starts with a single line. What will you draw today?'],
  ['ronin','Tarun','Zamsolos','Tarun','Welcome back, Zamsolos. Take a breath, pick your next challenge and make your move.']
 ]
 const bat=`<path d="M1 6Q17 6 24 18Q30 14 40 22L39 12L46 17Q50 15 54 17L61 12L60 22Q71 14 76 18Q85 5 99 6Q87 14 88 30Q75 25 73 39Q62 32 57 42L50 52L43 42Q38 32 27 39Q25 25 12 30Q13 14 1 6"/>`
@@ -71,10 +71,10 @@ export async function themeFor(name,email=''){
 export function profileReveal(){
  const host=document.createElement('div')
  const root=host.attachShadow({mode:'open'})
- root.innerHTML=`<link rel="stylesheet" href="reveal.css?v=ink"><dialog aria-label="Your profile"><div class="stage"><section id="profilePage">
+ root.innerHTML=`<link rel="stylesheet" href="reveal.css?v=crest1"><dialog aria-label="Your profile"><div class="stage"><section id="profilePage">
 <div class="row"><h2>Your profile</h2><button class="repeat">↻ Replay</button></div>
-<section id="intro" hidden><div class="art"><div class="land"></div><div class="shade"></div><div class="stars"></div><svg id="scene" viewBox="0 0 600 500"></svg></div>
-<div id="copy"><div id="old">Welcome, <span id="wrong"></span></div><div id="alias"></div></div>
+<section id="intro" hidden><div class="art"><div class="land"></div><div class="shade"></div><div class="stars"></div><div id="portrait"></div><svg id="scene" viewBox="0 0 600 500"></svg></div>
+<div id="copy"><div id="old">Welcome, <span id="wrong"></span></div><div id="crest" aria-hidden="true"></div><div id="alias"></div></div>
 <div id="swarm"></div></section>
 <div id="after"><p></p><button class="primary" id="continue"></button></div></section>
 </div></dialog>`
@@ -88,9 +88,11 @@ function rand(){seed=seed*16807%2147483647;return seed/2147483647}
 function prepare(i){
  const [theme,old,name,display,copy]=profiles[i]
  $('.stage').className='stage '+theme
- $('#alias').innerHTML=name+(i===0?svg(bat,'0 0 100 60'):svg([null,sitting,sigil,pencil,blade][i]))
+ $('#alias').innerHTML=name+(i===0?svg(bat,'0 0 100 60'):i===1?svg(sitting):'')
+ $('#crest').innerHTML=i===2?svg(sigil):''
+ $('#portrait').innerHTML=i>=3?'<span></span>':''
  $('#after p').textContent=copy
- $('#scene').innerHTML=i===3?sketch:i===4?ronin:illustration(i)
+ $('#scene').innerHTML=i===3?voyage:i===4?spirit:illustration(i)
  $('#scene').style.filter=''
  $('#alias').style.clipPath=''
  $('#intro').hidden=false
@@ -134,15 +136,28 @@ function draw(sec){
   const f=ease((t-delay)/1.04)
   el.style.opacity=f;el.style.transform='translateY('+((1-f)*27)+'px)'
  }
- if(i===3){
-  $('#ink').style.strokeDashoffset=1-clamp((t-.9)/1.65)
-  $('#alias').style.clipPath='inset(0 '+(100-100*clamp((t-2.42)/.9))+'% 0 0)'
-  $('.art').style.clipPath='polygon(0 0,100% 0,100% '+(progress*115-12)+'%,75% '+progress*115+'%,50% '+(progress*115-10)+'%,25% '+progress*115+'%,0 '+(progress*115-8)+'%)'
+ if(i>=2){
+  const f=ease((t-2.03)/.78)
+  $('#crest').style.opacity=f
+  $('#crest').style.transform='translateY('+((1-f)*12)+'px) rotate('+((1-f)*(i===3?-36:0))+'deg) scale('+(f+.1*Math.sin(f*Math.PI))+')'
  }
- if(i===4){
-  const cut=clamp((t-1.68)/.44)
-  $('#swarm').style.setProperty('--slash',cut)
-  $('.art').style.clipPath='inset(0 0 0 '+(100-100*ease((t-1.68)/.68))+'%)'
+ if(i>=3){
+  const sail=i===3, reveal=ease((t-(sail?.62:1.26))/1.28)
+  $('.art').style.clipPath='none'
+  $('#portrait').style.clipPath=sail?'circle('+(reveal*72)+'%)':'inset(0 '+(100-reveal*100)+'% 0 0)'
+  $('#portrait span').style.transform='scale('+(1+.18*(1-reveal))+')'
+  $('#scene').style.transform='translate(-50%,-50%)'
+  $('#trace').style.strokeDashoffset=1-clamp((t-.7)/1.8)
+  if(sail){
+   $('#alias').style.clipPath='inset(0 '+(100-100*clamp((t-2.42)/.84))+'% 0 0)'
+   const travel=clamp((t-.65)/2.35)
+   $('#ship').setAttribute('transform','translate('+(30+540*travel)+' '+(430+12*Math.sin(15*travel))+') rotate('+(10*Math.cos(15*travel))+')')
+   $('#ship').style.opacity=clamp((1-travel)*6)
+  }else{
+   $('#swarm').style.setProperty('--slash',clamp((t-1.63)/.53))
+   $('#wisps').style.transform='translateY('+(-85*ease((t-1.75)/2.4))+'px)'
+   $('#wisps').style.opacity=clamp((t-1.75)*2)*clamp((4.7-t)*.8)
+  }
  }
  for(const {actor,size,x,y,start,duration,vampire} of actors){
   const f=(t-start-.22)/duration
@@ -181,32 +196,21 @@ function play(i){
  }
 }
 
-// Original hand-drawn profile emblems, in a 600 by 500 view box.
-const pencil='<path d="M10 91L17 66L72 11Q77 6 82 11L91 20Q95 25 90 30L35 85ZM20 68L16 84L32 80ZM28 64L35 71L76 30L69 23Z" fill-rule="evenodd"/>'
-const blade='<path d="M10 91L30 64L17 51L23 46L37 56L84 7L96 4L91 21L45 64L55 78L50 83L36 70Z"/>'
-const sketch=`
-<circle cx="300" cy="253" r="202" fill="#f8d487"/>
-<g stroke="#172632" stroke-width="7" stroke-linejoin="round" stroke-linecap="round">
-<path fill="#e75d42" d="M209 223Q91 178 38 310L130 275L94 342Q161 333 234 257Z"/>
-<path fill="#213947" d="M98 185Q166 172 186 99Q203 13 300 29Q417 4 437 119Q451 169 511 171L465 240L313 302L132 242Z"/>
-<path fill="none" stroke="#fbd999" d="M119 194Q242 126 300 183Q383 125 491 183M274 110L325 70M274 70L325 110"/>
-<path fill="#ec6742" d="M151 236Q300 165 452 236L426 278L177 279Z"/>
-<path fill="#fff2d1" d="M175 263Q299 219 424 263L410 331L364 364L371 401L331 413L300 402L270 415L229 401L237 364L188 334Z"/>
-<path fill="#172632" d="M205 283Q256 256 279 303Q221 351 205 283M392 283Q347 255 320 303Q380 351 392 283M286 340L300 318L314 340Z"/>
-<path fill="none" d="M239 359Q300 391 363 359M270 374V406M330 374V406M300 382V400M204 128L228 74M219 130L239 91M235 132L250 104"/>
-<path fill="none" stroke="#e95932" stroke-width="10" d="M60 398Q285 466 544 388L122 448L504 425"/>
+const voyage=`
+<g fill="none" stroke="#ffc27e" stroke-linecap="round">
+ <path id="trace" pathLength="1" stroke-dasharray="1" stroke-width="4"
+ d="M-155 320Q40 389 100 277C150 190 4 193 39 283C102 425 125 110 224 65C500 -71 617 357 355 441C92 526 -18 39 324 45C536 48 452 358 641 232Q712 192 761 219"/>
+ <circle cx="300" cy="250" r="229" stroke-dasharray="3 14" stroke-width="3"/>
+ <path d="M-75 159L-29 192M-33 151L-69 198M580 319L632 355M628 314L589 358" stroke-width="7"/>
 </g>
-<path id="ink" stroke="#172632" fill="none" stroke-width="6" pathLength="1" stroke-dasharray="1" d="M100 350C-32 35 510 -130 536 241C558 547 89 524 73 279Q24 101 264 25"/>
-`
-const ronin=`
-<circle cx="300" cy="240" r="206" fill="#ca442b"/>
-<path fill="#f9a555" d="M71 165H248L47 174M379 117H566L395 122M392 294H588L400 302"/>
-<path fill="#121219" d="M298 59L330 82L304 103Q388 112 449 181L528 213L350 240L374 290L329 335L352 361L472 409L541 480H72L129 421L220 379L239 326L206 290L204 236L62 218L166 174Q203 124 277 103L260 76Z"/>
-<g fill="none" stroke="#ecac68" stroke-width="4">
-<path d="M81 214Q296 178 506 214L322 222M130 200L291 111L178 193M203 190L291 111L234 187M258 185L292 111L288 185M312 186L300 111L348 186M375 190L312 111L414 190M440 198L319 111L475 202M221 256L267 269M320 270L350 250"/>
-<path d="M219 345L302 398L367 362M134 427L226 401L318 464M273 391L222 368M374 389L471 433"/>
+<g id="ship" fill="#ffc989" stroke="#411415" stroke-width="3">
+ <path d="M-44 -2Q0 8 44 -10L25 17H-25ZM1 -8V-76L39 -60L4 -52M-4 -53L-37 -12H-4ZM7 -48Q35 -40 34 -14H7Z"/>
+</g>`
+const spirit=`
+<g fill="none" stroke="#97efff">
+ <circle id="trace" cx="300" cy="250" r="211" stroke-width="4" pathLength="1" stroke-dasharray="1"/>
+ <circle cx="300" cy="250" r="226" stroke-width="2" stroke-dasharray="66 18 9 16"/>
+ <path d="M-131 463Q104 439 173 396M430 92Q600 48 700 -24" stroke-width="4"/>
 </g>
-<path fill="#87291f" d="M205 280L282 304L380 272L358 329L285 366L224 334Z"/>
-<path fill="#ffca82" d="M42 422Q279 354 569 75Q507 193 42 435ZM363 327L578 376L364 346Z"/>
-<path fill="#0c0e14" d="M392 259L451 331L466 322L406 248Z"/>
-`
+<g id="wisps" fill="#a5f9ff">${Array.from({length:16},(_,j)=>
+ '<path transform="translate('+((j%2?525:-155)+(j*53)%230)+' '+(180+j*21)+') scale('+(j%4+1)*.45+')" d="M0 0Q-22 -16 11 -46Q2 -30 15 -25Q25 -6 0 0Z"/>').join('')}</g>`
