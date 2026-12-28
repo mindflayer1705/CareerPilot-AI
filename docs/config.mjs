@@ -3,5 +3,5 @@
 export const accountConfig = Object.freeze({
   supabaseUrl: 'https://ceqlxqsuoqcrdlbymdqm.supabase.co',
   publishableKey: 'sb_publishable_Cz-X8yjdxlBy0QLXnlSe2A_Nti7OzIS',
-  googleSignIn: false
+  googleSignIn: 'auto'
 })

@@ -1,5 +1,5 @@
 import {profileReveal,themeFor} from './reveal.mjs'
-import { accountConfig } from './config.mjs?v=mumbai1'
+import { accountConfig } from './config.mjs?v=auth2'
 import {displayName,welcomeDialog} from './welcome.mjs?v=welcome1'
 
 const GUEST_KEY = 'careerpilot.guest.v1'
@@ -46,7 +46,18 @@ export async function initAccounts({onChange = () => {}} = {}) {
     if(!user&&guestTheme>=0)return reveal.show(guestTheme,'Guest settings',open)
     open()
   }
-  const callback=new URL(location.href).searchParams.has('code')
+  const params=new URL(location.href).searchParams
+  const callback=params.has('code')
+  const denied=params.has('error')||new URLSearchParams(location.hash.slice(1)).has('error')
+  async function googleAvailable(){
+    if(accountConfig.googleSignIn!=='auto')return accountConfig.googleSignIn===true
+    try{
+      const response=await fetch(base+'/auth/v1/settings',{
+        headers:{apikey:key},credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(5000)
+      })
+      return response.ok && (await response.json()).external?.google===true
+    }catch{return false}
+  }
   function greet(){
     const next=pendingWelcome
     pendingWelcome=null
@@ -181,9 +192,14 @@ export async function initAccounts({onChange = () => {}} = {}) {
       if(!callback||recoveryLink)pendingWelcome=null
       await checkAdmin()
       initialized = true
-      if (user && (recovery || recoveryLink)) {
+      if (callback||denied||recoveryLink)history.replaceState(history.state,'',originPage)
+      if (denied || (callback && !user) || (recoveryLink && !callback && !recovery)) {
+        pendingWelcome=null
+        recovery=false
+        const {body}=shell('Sign-in incomplete','The link may have expired or sign-in was cancelled. Request a new link and open it in the browser where you started.')
+        body.append(action(user?'Your account':'Try again',open,true))
+      } else if (user && (recovery || recoveryLink)) {
         recovery = true
-        history.replaceState(history.state, '', originPage)
         open()
       }
     } catch {
@@ -286,13 +302,15 @@ export async function initAccounts({onChange = () => {}} = {}) {
       finally{submit.disabled=false;form.removeAttribute('aria-busy')}
     }
     if (mode==='new-password') return
-    if(mode==='signup'||mode==='recover')body.append(element('p','Email delivery is currently limited to project team members. You can still browse as a guest.','cp-footnote'))
+    if(mode==='signup'||mode==='recover')body.append(element('p','Email delivery may be limited to project members until a sender is connected. Guest access stays available.','cp-footnote'))
     const nav=element('div','','cp-nav')
     function switchMode(name,label) {nav.append(action(label,()=>{mode=name;open()}))}
     if(mode==='login'){switchMode('signup','Create an account');switchMode('recover','Forgot password?');nav.append(action('Continue as guest',guest))}
     else switchMode('login','Back to sign in')
     body.append(nav)
-    if(accountConfig.googleSignIn && (mode==='login'||mode==='signup')){
+    if(mode!=='login' && mode!=='signup')return
+    googleAvailable().then(enabled=>{
+      if(!enabled || view!==stamp || !dialog.open)return
       const google=action('Continue with Google',async()=>{
         try {
           const {error}=await auth.signInWithOAuth({provider:'google',options:{redirectTo:originPage}})
@@ -302,7 +320,7 @@ export async function initAccounts({onChange = () => {}} = {}) {
       google.classList.add('cp-provider')
       body.insertBefore(google,form)
       body.insertBefore(element('p','or use email','cp-divider'),form)
-    }
+    })
   }
 
   async function admin(offset=0) {

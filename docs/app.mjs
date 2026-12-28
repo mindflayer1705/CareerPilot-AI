@@ -1,4 +1,4 @@
-import {initAccounts} from './accounts.mjs?v=mumbai1'
+import {initAccounts} from './accounts.mjs?v=auth2'
 import {openApplication} from './apply.mjs?v=smart1'
 import {createBrain} from './brain.mjs?v=layered1'
 import {icons} from './icons.mjs'

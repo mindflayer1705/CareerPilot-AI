@@ -6,7 +6,7 @@ In Authentication → URL Configuration, set Site URL to the published site. Add
 
 Set `supabaseUrl` and the browser-safe publishable key in [config.mjs](../docs/config.mjs). Restrict the page CSP `connect-src` to the configured project origin or Supabase hosted project domains. The browser validates the key as publishable or legacy anon before configuring sign-in. Keep database passwords, service keys, secret keys and Google OAuth client secrets in the provider dashboard.
 
-To enable Google sign-in, configure a Google Web OAuth client using the exact callback URL shown in Supabase Authentication → Providers → Google. Save its client ID and secret in that dashboard, enable the provider, and set `googleSignIn: true` in the public app configuration. Deploy the updated configuration.
+To enable Google sign-in, configure a Google Web OAuth client using the exact callback URL shown in Supabase Authentication → Providers → Google. Save its client ID and secret in that dashboard, enable the provider, and reload the site. With `googleSignIn: 'auto'`, the app checks the public provider settings whenever the sign-in form opens.
 
 To grant administration rights, find the owner's confirmed account in Authentication → Users and copy its UUID. In the SQL Editor, run the following statement with that UUID.
 
@@ -35,3 +35,12 @@ For this GitHub Pages deployment, allow both paths because the branch build serv
 - https://mindflayer1705.github.io/CareerPilot-AI/docs/?cp-auth=recovery
 
 After enabling providers, create a test account with a display name, confirm the email in the same browser and check the first greeting. Reload to verify the greeting stays dismissed. Sign out and back in to verify the returning greeting. Repeat with Google. The app saves a greeting counter in user metadata and locally by user ID for presentation only. A guest name and greeting counter stay in the tab. Guest and signed-in application records stay separate.
+
+### Configure the Mumbai deployment on Windows
+
+Download [setup-auth.ps1](../tools/setup-auth.ps1) and review it. Run it locally in PowerShell. It targets only the CareerPilot project ceqlxqsuoqcrdlbymdqm and sets the site URL to the GitHub Pages docs directory. It preserves existing allowed URLs, adds both Pages routes and their recovery URLs, and keeps email confirmation required.
+
+1. Create a short-lived [Supabase personal access token](https://supabase.com/dashboard/account/tokens) with permission to update this project's Auth configuration. Enter it only in the local prompt.
+2. For public registration, supply a verified sender, SMTP host, port, username and password from your mail provider. A personal email password is inappropriate here.
+3. For Google, create a web client in [Google Cloud](https://console.cloud.google.com/auth/clients). Add `https://ceqlxqsuoqcrdlbymdqm.supabase.co/auth/v1/callback` as the authorized redirect URI. Configure the audience for your intended users. Enter the client ID and secret only in the local prompts.
+4. Either provider can be skipped with N. Revoke the token afterwards. The script checks saved settings. Test actual delivery by signing up with a non-team inbox, opening the link in the same browser, signing out and requesting a password reset. Test Google separately.
