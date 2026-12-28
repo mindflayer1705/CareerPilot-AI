@@ -9,7 +9,7 @@
 .net-toolbar button.soft{min-height:35px;font-size:.8rem;padding:6px 15px;background:#ffffff0b}
 .net-dot{background:#c6dfa9;border-radius:50%;width:8px;height:8px;box-shadow:0 0 12px #c6dfa992}
 .net-busy .net-dot{background:#efffe8;box-shadow:0 0 16px #efffe8}
-.net-panel canvas{display:block;width:100%;height:clamp(340px,46vh,510px);background-image:radial-gradient(#ffffff0b .75px,transparent .9px);background-size:20px 20px}
+.net-panel canvas{display:block;width:100%;height:clamp(416px,52vh,560px);background-image:radial-gradient(#ffffff0b .75px,transparent .9px);background-size:20px 20px}
 .net-layers{display:grid;grid-template-columns:repeat(6,1fr);padding-bottom:17px}
 .net-layers button{color:#b7bbc9;min-height:40px;position:relative;transition:color .3s,background .3s}
 .net-layers button:before{content:'';position:absolute;top:0;left:calc(50% - 8px);width:16px;height:2px;border-radius:4px;background:var(--tint)}
@@ -33,7 +33,7 @@
 @media(max-width:850px){
  .net-report{grid-template-columns:1fr}
  .net-toolbar time{display:none}
- .net-panel canvas{height:340px}
+ .net-panel canvas{height:392px}
  .net-toolbar,.net-info,.net-report section{padding:16px}
  .net-layers button{font-size:clamp(.58rem,2.66vw,.85rem)}
  .net-info{display:block;font-size:.82rem;min-height:98px}
@@ -44,10 +44,19 @@
 }
 @media(max-width:480px){
  .net-panel{margin-inline:-3vw}
- .net-panel canvas{height:294px}
+ .net-panel canvas{height:342px}
  .net-toolbar>div{gap:8px}
  .net-toolbar{font-size:.79rem}
  #agent #run{font-size:.83rem;padding-inline:13px}
 }
 .net-toolbar button.soft:before{content:'';width:6px;height:11px;border-inline:2px solid currentColor}
 .net-toolbar button[aria-label="Play animation"]:before{width:0;height:0;border:6px solid transparent;border-right:0;border-left:9px solid currentColor}
+.net-map{position:relative;background:radial-gradient(ellipse at 23% 42%,#5a9efa11,transparent 48%),radial-gradient(ellipse at 76% 57%,#b9f6770c,transparent 48%)}
+.net-map button{position:absolute;top:14px;transform:translateX(-50%);height:34px;display:flex;align-items:center;gap:6px;padding:0 13px;color:var(--ink);border:1px solid color-mix(in srgb,var(--ink) 44%,transparent);background:#14181a;border-radius:20px;font-size:13px;font-weight:650;white-space:nowrap}
+.net-map button:hover,.net-map button[aria-pressed=true]{background:var(--ink);color:#101113}
+.net-map svg{width:16px;height:16px;stroke:currentColor;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round}
+@media(max-width:550px){
+ .net-map button{font-size:11px;gap:4px;padding:0 8px}
+ .net-map button[data-node="3"]{transform:translateX(-32%)}
+ .net-map svg{width:14px;height:14px}
+}

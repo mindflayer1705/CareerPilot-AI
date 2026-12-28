@@ -14,7 +14,7 @@ const events = {
  draft:[4,'Application opened'], saved:[5,'Tracker updated'], applied:[5,'Application recorded'],
  error:[-1,'Needs attention']
 }
-const colors=['#bbc5c1','#c8d1cb','#d3dad6','#dde6dc','#d5e8d2','#c8e3c0']
+const colors=['#97b8fb','#93caff','#80e2dc','#c1fa72','#bee69c','#e2efc8']
 const time = new Intl.DateTimeFormat(undefined,{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false})
 function network(canvas) {
  const ctx=canvas.getContext('2d'), base=document.createElement('canvas')
@@ -30,10 +30,19 @@ function network(canvas) {
   canvas.height=base.height=Math.round(h*ratio)
   const g=base.getContext('2d')
   g.scale(ratio,ratio);ctx.setTransform(ratio,0,0,ratio,0,0)
-  const counts=w<550?[8,14,19,19,14,8]:[11,21,28,28,21,11]
+  const counts=w<550?[5,8,10,10,8,5]:[7,10,13,13,10,7]
+  const ink=g.createLinearGradient(0,0,w,0)
+  colors.forEach((color,i)=>ink.addColorStop((i+.5)/6,color+'57'))
   columns=counts.map((n,i)=>Array.from({length:n},(_,k)=>({
-   x:(i+.5)*w/6,y:h/2+(k/(n-1)-.5)*(h-42)*(.45+.55*n/counts[2])
+   x:(i+.5)*w/6,y:h/2+26+(k/(n-1)-.5)*(h-110)*(.45+.55*n/counts[2])
   })))
+  for(const label of canvas.parentElement.querySelectorAll('[data-node]')){
+   const i=Number(label.dataset.node),{x,y}=columns[i][0]
+   label.style.left=x+'px'
+   label.style.setProperty('--ink',colors[i])
+   g.strokeStyle=colors[i]+'88';g.lineWidth=1
+   g.beginPath();g.moveTo(x,46);g.lineTo(x,y);g.stroke()
+  }
   signals=[]
   // Route neighboring signals together in ribbons through the six layers.
   // Shared tangents at every layer keep the lines continuous.
@@ -60,7 +69,7 @@ function network(canvas) {
      prev=node
     })
    }
-   g.lineWidth=.9;g.strokeStyle='rgba(220,228,217,.18)';g.stroke(path)
+   g.lineWidth=1.25;g.strokeStyle=ink;g.stroke(path)
    signals.push({path,phase:group/bands.length,speed:.14})
   })
   paint()
@@ -73,26 +82,34 @@ function network(canvas) {
   for(const {path,phase,speed} of signals){
    const x=((t*speed+phase)%1*2-.5)*width
    const light=ctx.createLinearGradient(x-.5*width,0,x+.5*width,0)
-   light.addColorStop(0,'#c9d9c900')
-   light.addColorStop(.36,'#f3f7ed34')
-   light.addColorStop(.58,'#dbfbb7c9')
-   light.addColorStop(.76,'#daefbd38')
-   light.addColorStop(1,'#c9d9c900')
-   ctx.strokeStyle=light;ctx.lineWidth=1.1;ctx.stroke(path)
+   light.addColorStop(0,'#92cfff00')
+   light.addColorStop(.36,'#8dceff54')
+   light.addColorStop(.58,'#aff4e8e0')
+   light.addColorStop(.76,'#c1fa7255')
+   light.addColorStop(1,'#92cfff00')
+   ctx.strokeStyle=light;ctx.lineWidth=1.5;ctx.stroke(path)
   }
   columns.forEach((col,i)=>{
    const hot=i===active?boost:0
-   const radius=Math.min(width<550?2.5:3.6,height/columns[2].length*.29)
-   ctx.beginPath()
-   for(const {x,y} of col){
-    ctx.moveTo(x+radius,y)
-    ctx.arc(x,y,radius,0,Math.PI*2)
+   const radius=Math.min(width<550?7:9,(col[1].y-col[0].y)*.35)
+   const emphasis=i===selected?1:hot
+   const color=colors[i]
+   for(let k=0;k<col.length;k++){
+    const {x,y}=col[k]
+    const named=k===0&&(i===1||i===3)
+    const r=radius*(named?1.36:1)
+    if(named||emphasis){
+     ctx.fillStyle=color+'24'
+     ctx.beginPath();ctx.arc(x,y,r+5,0,Math.PI*2);ctx.fill()
+    }
+    ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2)
+    ctx.fillStyle='#10151b';ctx.fill()
+    ctx.fillStyle=color+'30';ctx.fill()
+    ctx.strokeStyle=color;ctx.lineWidth=named?2:1.35;ctx.stroke()
+    ctx.globalAlpha=named?1:Math.min(1,.54+.16*Math.cos(t*2-i*.9-k*.42)+emphasis)
+    ctx.beginPath();ctx.arc(x,y,r*(named?.65:.52),0,Math.PI*2)
+    ctx.fillStyle=color;ctx.fill();ctx.globalAlpha=1
    }
-   ctx.fillStyle=i===selected?'#dae8d6':'#171c1a'
-   ctx.fill()
-   ctx.globalAlpha=Math.min(1,.63+.12*Math.sin(t-i)+hot)
-   ctx.strokeStyle=colors[i];ctx.lineWidth=1+hot;ctx.stroke()
-   ctx.globalAlpha=1
   })
  }
  function tick(now){
@@ -118,7 +135,10 @@ export function createBrain(root){
  <div class="net-panel">
   <div class="net-toolbar"><div><span class="net-dot"></span><strong data-state>Ready</strong></div>
    <div><time data-clock></time><button data-pause class="soft"></button></div></div>
-  <canvas aria-label="Six layers illustrating activity from job sources to the application tracker"></canvas>
+  <div class="net-map">
+  <button data-node="1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h10l4 4v14H5zM9 11h6M9 15h4"/></svg>Résumé</button>
+  <button data-node="3"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>Job matches</button>
+  <canvas aria-label="Six layers illustrating activity from job sources to the application tracker"></canvas></div>
   <div class="net-layers" aria-label="Inspect a workflow stage"></div>
   <div class="net-info"><strong data-title>Workflow</strong><span data-info>Select a layer to see what it does. Idle motion is decorative.</span></div>
  </div>
@@ -141,6 +161,7 @@ export function createBrain(root){
    b.setAttribute('aria-pressed',String(pin===n))
    b.classList.toggle('net-current',n===latest)
   })
+  root.querySelectorAll('[data-node]').forEach(b=>b.setAttribute('aria-pressed',String(pin===Number(b.dataset.node))))
   get('[data-title]').textContent=pin>=0?layers[pin]:latest>=0?layers[latest]:'Workflow'
   get('[data-info]').textContent=pin>=0?descriptions[i]+(history[i]?' Latest · '+history[i]:''):summary||'Select a layer to inspect it. Idle motion is decorative.'
  }
@@ -150,6 +171,7 @@ export function createBrain(root){
   b.onclick=()=>{pin=pin===i?-1:i;drawing.select(pin);show()}
   buttons.push(b);get('.net-layers').append(b)
  })
+ root.querySelectorAll('[data-node]').forEach(b=>b.onclick=()=>buttons[Number(b.dataset.node)].click())
  function toggle(){
   get('[data-pause]').textContent=paused?'Play':'Pause'
   get('[data-pause]').setAttribute('aria-label',paused?'Play animation':'Pause animation')
