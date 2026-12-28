@@ -37,3 +37,7 @@ test('Only the verified role selects the member owner theme',()=>{
  assert.equal(themeFor('Other','user@example.org','sketch'),3)
  assert.equal(themeFor('Other','user@example.org','ronin'),4)
 })
+test('A private cat assignment overrides an unrelated Google display name',()=>{
+ assert.equal(themeFor('Other Name','member@example.org','cat'),1)
+ assert.equal(themeFor('Tarun','member@example.org','cat'),1)
+})

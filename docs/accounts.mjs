@@ -155,7 +155,15 @@ export async function initAccounts({onChange = () => {}} = {}) {
     const digest=await crypto.subtle.digest('SHA-256',keyBytes)
     const owner=Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,'0')).join('')===
       '15bfd361d464c2ed1f5e320e7af1af6d38fe6ad65fb5463e6e3849811bb6f00b'
-    if(person!==user||!owner)return
+    if(person!==user)return
+    if(!owner){
+      // An optional private assignment can override the Google display name.
+      try{
+        const theme=await request('rpc/careerpilot_my_theme',person.id,{method:'POST',body:'{}',signal:AbortSignal.timeout(4000)})
+        if(person===user&&theme)person.theme=themeFor(person.name,person.email,theme)
+      }catch{/* Preserve name-based themes if the optional lookup is offline. */}
+      return
+    }
     person.theme=2
     for(let attempt=0;attempt<2;attempt++){
       try {

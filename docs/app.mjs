@@ -2,7 +2,7 @@ import {signature} from './reveal.mjs?v=portal2'
 import {experience} from './experience.mjs'
 import {explore} from './fields.mjs'
 let browseSeed=Math.floor(Math.random()*2**32)
-import {initAccounts} from './accounts.mjs?v=portal2'
+import {initAccounts} from './accounts.mjs?v=theme1'
 import {openApplication} from './apply.mjs?v=smart1'
 import {createBrain} from './brain.mjs?v=orbit4'
 import {icons} from './icons.mjs'
