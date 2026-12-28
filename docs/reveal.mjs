@@ -17,7 +17,24 @@ const creature=`<g fill="currentColor">
 <path d="M281 227C227 232 245 288 204 317Q166 342 178 389Q180 348 218 332C260 313 244 267 293 258ZM312 234Q339 227 365 278C381 313 441 314 406 402Q415 346 376 331C339 310 357 278 298 261Z"/>
 <path d="M102 148Q50 198 67 247Q64 204 128 148ZM534 174Q545 231 522 264Q561 217 547 181ZM131 267Q118 323 149 347Q128 306 150 257ZM455 275Q465 323 440 338Q455 307 434 274Z"/>
 </g>`
-const sigil='<g transform="translate(0 10) scale(.1667 .19)">'+creature+'</g>'
+// Anchor each decoration to actual glyphs so the position follows the font.
+function lettering(i,name){
+ if(i<2)return name+(i===0?svg(bat,'0 0 100 60'):svg(sitting))
+ const [start,end]={2:[4,10],3:[4,6],4:[3,4]}[i]
+ const art=i===2?svg(creature,'0 50 600 375'):cutout(i===3)
+ return name.slice(0,start)+'<span class="perch">'+name.slice(start,end)+
+  '<span id="crest" aria-hidden="true">'+art+'</span></span>'+name.slice(end)
+}
+
+// Use the blue or red channel to lift the white background from the sprite.
+function cutout(pirate){
+ const channel=pirate?'0 0 -10':'-10 0 0'
+ const crop=pirate?'722 45 438 488':'72 644 452 600'
+ return svg(`<defs><filter id="paper" color-interpolation-filters="sRGB">
+  <feColorMatrix values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  ${channel} 0 9.65"/>
+  <feComposite in2="SourceGraphic" operator="in"/>
+ </filter></defs><image href="media/profile-art.png" width="1254" height="1254" filter="url(#paper)"/>`,crop)
+}
 const svg=(body,view='0 0 100 100')=>'<svg aria-hidden="true" viewBox="'+view+'">'+body+'</svg>'
 const wing=`<path d="M300 258Q254 187 196 198Q133 121 5 135Q80 154 65 266Q134 232 144 312Q218 254 234 329Q267 307 300 373" fill="#090b17" stroke="#a6beff" stroke-width="1.4"/>
 <g fill="none" stroke="#53618b" stroke-width="1.6"><path d="M297 269Q233 183 195 204Q93 121 14 137Q116 145 144 312M195 204Q119 186 65 266M195 204Q204 265 144 312M195 204Q247 248 234 329M201 207Q269 249 282 321"/></g>
@@ -71,10 +88,10 @@ export async function themeFor(name,email=''){
 export function profileReveal(){
  const host=document.createElement('div')
  const root=host.attachShadow({mode:'open'})
- root.innerHTML=`<link rel="stylesheet" href="reveal.css?v=crest1"><dialog aria-label="Your profile"><div class="stage"><section id="profilePage">
+ root.innerHTML=`<link rel="stylesheet" href="reveal.css?v=type1"><dialog aria-label="Your profile"><div class="stage"><section id="profilePage">
 <div class="row"><h2>Your profile</h2><button class="repeat">↻ Replay</button></div>
 <section id="intro" hidden><div class="art"><div class="land"></div><div class="shade"></div><div class="stars"></div><div id="portrait"></div><svg id="scene" viewBox="0 0 600 500"></svg></div>
-<div id="copy"><div id="old">Welcome, <span id="wrong"></span></div><div id="crest" aria-hidden="true"></div><div id="alias"></div></div>
+<div id="copy"><div id="old">Welcome, <span id="wrong"></span></div><div id="alias"></div></div>
 <div id="swarm"></div></section>
 <div id="after"><p></p><button class="primary" id="continue"></button></div></section>
 </div></dialog>`
@@ -88,8 +105,8 @@ function rand(){seed=seed*16807%2147483647;return seed/2147483647}
 function prepare(i){
  const [theme,old,name,display,copy]=profiles[i]
  $('.stage').className='stage '+theme
- $('#alias').innerHTML=name+(i===0?svg(bat,'0 0 100 60'):i===1?svg(sitting):'')
- $('#crest').innerHTML=i===2?svg(sigil):''
+ $('#alias').setAttribute('aria-label',name)
+ $('#alias').innerHTML=lettering(i,name)
  $('#portrait').innerHTML=i>=3?'<span></span>':''
  $('#after p').textContent=copy
  $('#scene').innerHTML=i===3?voyage:i===4?spirit:illustration(i)
@@ -137,9 +154,9 @@ function draw(sec){
   el.style.opacity=f;el.style.transform='translateY('+((1-f)*27)+'px)'
  }
  if(i>=2){
-  const f=ease((t-2.03)/.78)
+  const f=ease((t-3.06)/.75)
   $('#crest').style.opacity=f
-  $('#crest').style.transform='translateY('+((1-f)*12)+'px) rotate('+((1-f)*(i===3?-36:0))+'deg) scale('+(f+.1*Math.sin(f*Math.PI))+')'
+  $('#crest').style.transform='translateY('+((f-1)*16)+'px) rotate('+((1-f)*(i===3?-36:0))+'deg) scale('+(f+.1*Math.sin(f*Math.PI))+')'
  }
  if(i>=3){
   const sail=i===3, reveal=ease((t-(sail?.62:1.26))/1.28)
@@ -149,7 +166,7 @@ function draw(sec){
   $('#scene').style.transform='translate(-50%,-50%)'
   $('#trace').style.strokeDashoffset=1-clamp((t-.7)/1.8)
   if(sail){
-   $('#alias').style.clipPath='inset(0 '+(100-100*clamp((t-2.42)/.84))+'% 0 0)'
+   $('#alias').style.clipPath='inset(-150% '+(100-110*clamp((t-2.42)/.84))+'% -40% -20%)'
    const travel=clamp((t-.65)/2.35)
    $('#ship').setAttribute('transform','translate('+(30+540*travel)+' '+(430+12*Math.sin(15*travel))+') rotate('+(10*Math.cos(15*travel))+')')
    $('#ship').style.opacity=clamp((1-travel)*6)
