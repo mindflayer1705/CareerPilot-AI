@@ -1,7 +1,8 @@
+import {signature} from './reveal.mjs?v=embers1'
 import {experience} from './experience.mjs'
 import {explore} from './fields.mjs'
 let browseSeed=Math.floor(Math.random()*2**32)
-import {initAccounts} from './accounts.mjs?v=ink3'
+import {initAccounts} from './accounts.mjs?v=embers1'
 import {openApplication} from './apply.mjs?v=smart1'
 import {createBrain} from './brain.mjs?v=orbit4'
 import {icons} from './icons.mjs'
@@ -38,8 +39,8 @@ function confirmAction(title,info,run){modal(title,node('p',info),btn('Confirm',
 const page=()=>['tracker','resume','agent'].includes(location.hash.slice(1))?location.hash.slice(1):'jobs'
 function route(){
  const where=page()
- document.body.classList.toggle('home',where==='jobs'&&!profile)
- $('hero').hidden=!!profile;$('profile').hidden=!profile
+ document.body.classList.toggle('home',where==='jobs'&&!profile&&!accounts?.user)
+ $('hero').hidden=!accounts||!!profile||!!accounts?.user;$('profile').hidden=!profile
  for(const el of document.querySelectorAll('main>.page'))el.hidden=el.id!==(where==='jobs'?'finder':where)
  for(const a of $('nav').children){if(a.hash==='#'+where)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')}
  $('nav').classList.remove('open');$('menu').setAttribute('aria-expanded','false')
@@ -72,7 +73,22 @@ function updateBadge(){
  $('badge').textContent=Object.keys(tracker).length;$('badge').hidden=!Object.keys(tracker).length
  document.querySelector('.spec').textContent='PDF, DOCX or TXT · 10 MB · '+(accounts?.user?'Text saved to your account':'Saved in this tab')
  $('admin').hidden=!accounts?.isAdmin
- $('who').textContent=accounts?.user?.name?.split(' ')[0]||'Sign in'
+ const person=accounts?.user, theme=signature(person?.theme)
+ const alias=theme?.alias||person?.name?.split(' ')[0]||'Sign in'
+ $('who').textContent=alias
+ $('member').hidden=!person
+ $('dashboard').hidden=!accounts?.isAdmin
+ $('myResume').textContent=profile?'Résumé studio':'Upload résumé'
+ $('myPaste').hidden=!!profile
+ $('aliasTitle').textContent=person?alias:''
+ $('dispatch').textContent=person?(theme?.hint||'Welcome back'):''
+ $('sigil').hidden=!theme
+ if(document.body.dataset.theme!==(theme?.id||'')){
+  document.body.dataset.theme=theme?.id||''
+  $('sigil').innerHTML=theme?.art||''
+  $('account').querySelector('i').innerHTML=theme?.art||''
+  if(!theme)$('account').querySelector('i').append(icon('user-round'))
+ }
  $('account').setAttribute('aria-label',accounts?.user?'My account':$('who').textContent)
 }
 async function restore(){
@@ -107,9 +123,12 @@ function change(fn){
 }
 const safe=fn=>async(...args)=>{try{return await fn(...args)}catch(e){message(e.message)}}
 $('account').onclick=()=>accounts?.profile()
-$('admin').onclick=()=>accounts?.admin()
+$('dashboard').onclick=$('admin').onclick=()=>accounts?.admin()
+$('myResume').onclick=()=>{if(profile)location.hash='resume';else $('choose').click()}
+$('myPaste').onclick=()=>$('paste').click()
+$('sigil').onclick=()=>accounts?.profile()
 document.addEventListener('careerpilot:account-permissions',updateBadge)
-const session=initAccounts({onChange:restore}).then(a=>{accounts=a;return restore()}).catch(()=>message('Could not start account storage. Please reload.'))
+const session=initAccounts({onChange:restore}).then(a=>{accounts=a;accounts.greet();return restore()}).catch(()=>message('Could not start account storage. Please reload.'))
 function showProfile(){
  if(profile && profile.years==='' && !profile.experienceSource)Object.assign(profile,experience(profile.text||''))
  updateBadge();$('years').value=profile?.years??''
@@ -129,6 +148,21 @@ async function record(job,patch,reuse){
   else next[job.url]={job,...next[job.url],...patch,updatedAt:new Date().toISOString()}
   return {tracker:next,...(reuse?{answers:reuse}:{})}
  })
+ if(patch?.status==='saved'&&!motion.matches){
+  const theme=signature(accounts?.user?.theme)
+  if(theme)for(let i=0;i<4;i++){
+   const spark=node('span','','member-spark')
+   spark.setAttribute('aria-hidden','true')
+   spark.innerHTML=theme.art
+   document.body.append(spark)
+   const flight=spark.animate([
+    {transform:'translateY(70px) scale(.2)',opacity:0},
+    {opacity:1,offset:.25},
+    {transform:'translate('+(-55*i)+'px,-70px) rotate('+(i*24-42)+'deg)',opacity:0}
+   ],{duration:1250,delay:i*95,fill:'both',easing:'ease-out'})
+   flight.onfinish=()=>spark.remove()
+  }
+ }
  brain.event(patch?.status==='applied'?'applied':'saved',job.company+' · '+(patch?statuses[tracker[job.url].status]:'Removed'))
  if(page()==='tracker')drawTracker();else render()
 }

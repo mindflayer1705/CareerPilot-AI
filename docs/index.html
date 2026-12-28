@@ -13,9 +13,10 @@
 <link rel="preload" href="media/manrope.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css?v=smart1">
 <link rel="stylesheet" href="accounts.css?v=flow1">
+<link rel="stylesheet" href="members.css?v=embers1">
 <link rel="stylesheet" href="apply.css">
 <link rel="stylesheet" href="brain.css?v=orbit4">
-<script src="app.mjs?v=orbit4" type="module"></script>
+<script src="app.mjs?v=embers1" type="module"></script>
 </head>
 <body class="home">
 <header id="top"><div class="wrap row">
@@ -25,7 +26,7 @@
 <div class="tools"><button id="admin" class="soft" hidden>Admin</button><button class="account" id="account"><i data-icon="user-round"></i><span id="who">Account</span></button><button id="menu" class="iconbtn" aria-label="Toggle navigation" aria-expanded="false"><i data-icon="menu"></i></button></div></div></header>
 <main>
 <section id="finder" class="page">
-<section class="hero" id="hero">
+<section class="hero" id="hero" hidden>
 <div class="scene"></div><div class="scene second"></div>
 <div class="wrap hero-inner">
 <div class="intro">
@@ -41,6 +42,16 @@
 </div>
 </section>
 <div class="wrap">
+<section id="member" hidden>
+<div class="member-copy">
+<p id="dispatch"></p><h1 id="aliasTitle"></h1>
+<div class="actions">
+<button class="primary" id="dashboard" hidden>Member dashboard</button>
+<button class="soft" id="myResume">Upload résumé</button>
+<button class="soft" id="myPaste">Paste text</button>
+</div></div>
+<button id="sigil" aria-label="Replay profile animation" title="Replay profile animation" hidden></button>
+</section>
 <section class="pane" id="profile" hidden><div class="row"><h2>Résumé matches</h2><button class="soft" id="clear">Clear résumé</button></div><div id="skills"></div><p id="tip"></p><a href="#resume" class="textbtn">Review profile</a></section>
 <section id="opps">
 <div class="row sectionTitle"><div class="titleline"><h2 id="heading">Explore jobs</h2><span id="count" aria-live="polite"></span></div>

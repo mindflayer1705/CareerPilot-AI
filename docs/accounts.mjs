@@ -1,4 +1,4 @@
-import {profileReveal,themeFor} from './reveal.mjs?v=ink3'
+import {profileReveal,themeFor} from './reveal.mjs?v=embers1'
 import { accountConfig } from './config.mjs?v=flow1'
 import {displayName,welcomeDialog} from './welcome.mjs?v=welcome1'
 
@@ -33,7 +33,7 @@ export async function initAccounts({onChange = () => {}} = {}) {
   const reveal=profileReveal()
   let guestTheme=-1
   async function present(person,visits,profile=false){
-    const theme=await themeFor(person.name,person.email)
+    const theme=person.theme
     if(person!==user||recovery)return
     if(theme<0){
       if(profile)open()
@@ -140,7 +140,7 @@ export async function initAccounts({onChange = () => {}} = {}) {
     reveal.close()
     guestTheme=-1
     pendingWelcome=next||null
-    user = next ? {id, email:next.email ?? '',name:displayName(next)} : null
+    user = next ? {id, email:next.email ?? '',name:displayName(next),theme:themeFor(displayName(next),next.email||'member',next.app_metadata?.cp_theme)} : null
     revision = null
     identity++
     isAdmin = false
@@ -152,7 +152,10 @@ export async function initAccounts({onChange = () => {}} = {}) {
     if (!uid) return
     try {
       const rows = await request('careerpilot_admins?select=user_id&user_id=eq.' + encodeURIComponent(uid), uid)
-      if (uid === user?.id) isAdmin = rows?.length === 1
+      if (uid === user?.id) {
+        isAdmin = rows?.length === 1
+        if(isAdmin)user.theme=2
+      }
     } catch { if (uid === user?.id) isAdmin = false }
   }
 
@@ -164,6 +167,7 @@ export async function initAccounts({onChange = () => {}} = {}) {
     const update = Promise.resolve(onChange())
     await Promise.all([update, checkAdmin()])
     if (epoch !== identity) return
+    greet()
     if (dialog.open && !recovery) open()
     document.dispatchEvent(new Event('careerpilot:account-permissions'))
   }
@@ -191,6 +195,14 @@ export async function initAccounts({onChange = () => {}} = {}) {
       changeIdentity(data.session?.user)
       if(!callback||recoveryLink)pendingWelcome=null
       await checkAdmin()
+      // Replay once for an existing session when a special theme is first assigned.
+      if(user && !recoveryLink && !recovery && !denied && user.theme>=0){
+        try{
+          const seen='careerpilot.intro.v2.'+user.id+'.'+user.theme
+          if(!localStorage.getItem(seen))pendingWelcome=data.session.user
+          localStorage.setItem(seen,'1')
+        }catch{}
+      }
       initialized = true
       if (callback||denied||recoveryLink)history.replaceState(history.state,'',originPage)
       if (denied || (callback && !user) || (recoveryLink && !callback && !recovery)) {
@@ -361,10 +373,8 @@ export async function initAccounts({onChange = () => {}} = {}) {
         try{return JSON.parse(sessionStorage.getItem(GUEST_KEY))||guestMemory}
         catch{return guestMemory}
       }
-      const epochForLoad=identity
       const rows=await request('careerpilot_workspaces?select=state,revision&owner_id=eq.'+encodeURIComponent(uid),uid)
       revision=rows[0]?.revision??0
-      if(epochForLoad===identity)greet()
       return rows[0]?.state??null
     })
   }
@@ -392,5 +402,5 @@ export async function initAccounts({onChange = () => {}} = {}) {
       revision=rows[0].revision
     })
   }
-  return {open,profile,admin,load,save,get user(){return user},get isAdmin(){return isAdmin},get configured(){return configured&&Boolean(auth)}}
+  return {open,profile,admin,load,save,greet,get user(){return user},get isAdmin(){return isAdmin},get configured(){return configured&&Boolean(auth)}}
 }

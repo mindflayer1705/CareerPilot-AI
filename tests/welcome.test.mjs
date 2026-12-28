@@ -31,3 +31,9 @@ test('Sketch and sword names work for members and guests',async()=>{
 test('Nitesh and previous spellings keep the bat welcome',async()=>{
  for(const name of ['Nitesh','Nitish Kumar','Nitheesh'])assert.equal(await themeFor(name),0)
 })
+test('Only the verified role selects the member owner theme',()=>{
+ assert.equal(themeFor('Dhaneshvar','user@example.org','red'),-1)
+ assert.equal(themeFor('Other','user@example.org','',true),2)
+ assert.equal(themeFor('Other','user@example.org','sketch'),3)
+ assert.equal(themeFor('Other','user@example.org','ronin'),4)
+})

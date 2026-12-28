@@ -83,17 +83,22 @@ function illustration(i){
 }
 
 // Cosmetic only. Database policies independently control member access.
-export async function themeFor(name,email=''){
- if(email && globalThis.crypto?.subtle){
-  const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(email.trim().toLowerCase()))
-  if(Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('')==='533d3ffb5a26bcc89a6f3e2cf43529776fe21c94ab2a9df3f8454726f66d4724')return 2
- }
+export function themeFor(name,email='',assignment='',owner=false){
+ if(owner)return 2
+ const assigned=profiles.findIndex((p,i)=>i!==2&&p[0]===assignment)
+ if(email&&assigned>=0)return assigned
  const first=name.trim().toLowerCase().split(/\s+/)[0]
  if(!email && ['mindflayer','mindflayer.','dhaneshvar'].includes(first))return 2
  if(['nitesh','nitish','nithish','nithesh'].includes(first))return 0
  return profiles.findIndex((p,i)=>i!==2 && p[3].toLowerCase()===first)
 }
 
+export function signature(i){
+ if(!profiles[i])return null
+ const art=[svg(bat,'0 0 100 60'),svg(sitting),svg(creature,'0 50 600 375'),svg(hat,'0 0 110 60'),svg(blade,'0 0 240 76')]
+ return {id:profiles[i][0],alias:profiles[i][2],art:art[i],
+   hint:['Gotham has a new lead.','A quiet moment before the chase.','A signal from the Upside Down.','A new island on the horizon.','A moment of stillness before the strike.'][i]}
+}
 export function profileReveal(){
  const host=document.createElement('div')
  const root=host.attachShadow({mode:'open'})
