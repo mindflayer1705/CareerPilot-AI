@@ -1,230 +1,53 @@
-.cp-brain {
-  --cp-brain-ink: #f4f1f8;
-  --cp-brain-muted: #a8a2b3;
-  --cp-brain-violet: #b79aec;
-  --cp-brain-border: #25222d;
-  position: relative;
-  max-width: 100%;
-  isolation: isolate;
-  overflow: hidden;
-  border: 1px solid var(--cp-brain-border);
-  border-radius: 24px;
-  background: #0b0b0d;
-  color: var(--cp-brain-ink);
+#agent>p{font-size:.94rem;max-width:780px}
+#neural{--edge:#ffffff1c;--muted:#adaebd;font-size:.88rem}
+.net-panel,.net-report section{background:#111216;border:1px solid var(--edge);border-radius:23px;overflow:hidden}
+.net-panel{background:radial-gradient(ellipse at 33% 45%,#191934,transparent 52%),radial-gradient(ellipse at 78% 50%,#0d2429,transparent 48%),#0e0f14}
+.net-toolbar,.net-toolbar>div,.net-heading,.net-info{display:flex;align-items:center;gap:13px}
+.net-toolbar,.net-heading{justify-content:space-between}
+.net-toolbar{padding:17px 25px;border-bottom:1px solid var(--edge)}
+.net-toolbar time,#neural ol time,.net-heading span{font:12px ui-monospace,monospace;color:var(--muted)}
+.net-toolbar button.soft{min-height:35px;font-size:.8rem;padding:6px 15px;background:#ffffff0b}
+.net-dot{background:#bcfa8c;border-radius:50%;width:8px;height:8px;box-shadow:0 0 12px #bcfa8c92}
+.net-busy .net-dot{background:#76eaff;box-shadow:0 0 16px #76eaff}
+.net-panel canvas{display:block;width:100%;height:clamp(340px,46vh,510px);background-image:radial-gradient(#b6bcff1b .75px,transparent .9px);background-size:20px 20px}
+.net-layers{display:grid;grid-template-columns:repeat(6,1fr);padding-bottom:17px}
+.net-layers button{color:#b7bbc9;min-height:40px;position:relative;transition:color .3s,background .3s}
+.net-layers button:before{content:'';position:absolute;top:0;left:calc(50% - 8px);width:16px;height:2px;border-radius:4px;background:var(--tint)}
+.net-layers button:is(:hover,.net-current,[aria-pressed=true]){color:var(--tint);background:linear-gradient(#ffffff0d,transparent)}
+.net-layers button[aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--tint);border-radius:12px}
+.net-info{border-top:1px solid var(--edge);min-height:65px;padding:15px 24px;background:#ffffff04;color:#c2c5d1;overflow-wrap:anywhere}
+.net-info strong{color:white}
+.net-report{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,7fr);gap:18px;margin-top:18px}
+.net-report section{padding:23px}
+.net-heading h3{font-size:1.1rem}
+.net-report progress{display:block;width:100%;height:6px;border:0;border-radius:8px;margin:27px 0 20px;overflow:hidden;background:#282932;accent-color:#9cead7}
+.net-report progress::-webkit-progress-bar{background:#282932}
+.net-report progress::-webkit-progress-value{background:linear-gradient(90deg,#a18eff,#70ebdc);transition:width .25s}
+.net-counts{display:flex;justify-content:space-between;gap:6px;color:var(--muted);font-size:.81rem}
+.net-counts b{font-size:1.75rem;display:block;color:white;font-weight:500;letter-spacing:-.05em}
+.net-report a{display:inline-block;margin-top:24px;color:#adf2e0}
+#neural ol{max-height:184px;overflow:auto;padding:0;margin:12px 0 0;scrollbar-width:thin;overflow-anchor:none}
+#neural ol:empty:after{content:'Check jobs or upload a résumé to see events here.';color:var(--muted)}
+#neural li{display:grid;grid-template-columns:68px 145px 1fr;align-items:baseline;gap:9px;border-top:1px solid var(--edge);padding:10px 0;color:#c4c4cd;font-size:.82rem;overflow-wrap:anywhere}
+#neural li b{font-weight:600}
+@media(max-width:850px){
+ .net-report{grid-template-columns:1fr}
+ .net-toolbar time{display:none}
+ .net-panel canvas{height:340px}
+ .net-toolbar,.net-info,.net-report section{padding:16px}
+ .net-layers button{font-size:clamp(.58rem,2.66vw,.85rem)}
+ .net-info{display:block;font-size:.82rem;min-height:98px}
+ .net-info strong{display:block;margin-bottom:4px}
+ #neural li{grid-template-columns:65px 1fr;gap:4px}
+ #neural li span{grid-column:2}
+ #agent{padding-top:24px}
 }
-
-.cp-brain-stage {
-  display: grid;
-  grid-template-columns: minmax(0, 2.2fr) minmax(14.3rem, 0.95fr);
-  min-height: 21rem;
+@media(max-width:480px){
+ .net-panel{margin-inline:-3vw}
+ .net-panel canvas{height:294px}
+ .net-toolbar>div{gap:8px}
+ .net-toolbar{font-size:.79rem}
+ #agent #run{font-size:.83rem;padding-inline:13px}
 }
-
-.cp-brain-visual {
-  position: relative;
-  isolation: isolate;
-  min-width: 0;
-  min-height: 21rem;
-  overflow: hidden;
-  background:
-    radial-gradient(ellipse at 50% 45%, rgba(88, 50, 146, 0.22), transparent 56%),
-    radial-gradient(ellipse at 42% 75%, rgba(49, 27, 76, 0.15), transparent 62%),
-    #0d0b11;
-}
-
-.cp-brain-visual::before,
-.cp-brain-visual::after {
-  position: absolute;
-  inset: 0;
-  content: "";
-  pointer-events: none;
-}
-
-.cp-brain-visual::before {
-  z-index: -1;
-  background:
-    repeating-linear-gradient(0deg, transparent 0 30px, rgba(199, 170, 242, 0.07) 30px 31px),
-    repeating-linear-gradient(90deg, transparent 0 30px, rgba(199, 170, 242, 0.07) 30px 31px);
-  mask-image: radial-gradient(ellipse at center, #000 0%, transparent 77%);
-}
-
-.cp-brain-visual::after {
-  z-index: -1;
-  inset: 12% 17%;
-  border-radius: 50%;
-  border: 1px dashed rgba(184, 148, 237, 0.13);
-  transform: rotate(-14deg) scaleY(0.74);
-}
-
-.cp-brain .cp-brain-canvas {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  display: block;
-  width: 100%;
-  height: 100%;
-  opacity: 1;
-  pointer-events: none;
-}
-
-.cp-brain-no-canvas .cp-brain-visual::after {
-  border-style: solid;
-  box-shadow: 0 0 3rem rgba(129, 93, 205, 0.18);
-  background: radial-gradient(ellipse at 50% 50%, #382354 0%, transparent 66%);
-}
-
-.cp-brain-key,
-.cp-brain-motion {
-  position: absolute;
-  bottom: 1rem;
-  z-index: 1;
-  font: 650 0.625rem/1.2 ui-monospace, SFMono-Regular, Consolas, monospace;
-  letter-spacing: 0.105em;
-}
-
-.cp-brain-key {
-  display: inline-flex;
-  gap: 0.5rem;
-  align-items: center;
-  min-height: 2rem;
-  left: 1rem;
-  color: #c5afd9;
-}
-
-.cp-brain-key > span {
-  display: inline-block;
-  width: 0.42rem;
-  height: 0.42rem;
-  border-radius: 50%;
-  background: var(--cp-brain-violet);
-  box-shadow: 0 0 0.5rem rgba(183, 154, 236, 0.7);
-}
-
-.cp-brain-motion {
-  right: 1rem;
-  min-height: 2rem;
-  padding: 0.35rem 0.62rem;
-  border: 1px solid rgba(194, 170, 221, 0.24);
-  border-radius: 5rem;
-  background: rgba(18, 15, 24, 0.84);
-  color: #e5ddf0;
-  letter-spacing: normal;
-}
-
-.cp-brain-motion:hover,
-.cp-brain-motion:focus-visible {
-  border-color: #ae8ddd;
-  color: #fff;
-}
-
-.cp-brain-status {
-  min-width: 0;
-  padding: clamp(1.25rem, 3vw, 2rem);
-  border-left: 1px solid var(--cp-brain-border);
-  background: #101013;
-}
-
-.cp-brain h2.cp-brain-title {
-  margin: 0 0 1.1rem;
-  color: var(--cp-brain-ink);
-  font-size: 1.21rem;
-  font-weight: 650;
-  line-height: 1.3;
-  letter-spacing: -0.035em;
-}
-
-.cp-brain-current {
-  min-height: 4.5rem;
-  padding: 0.8rem 0.875rem;
-  border: 1px solid #302440;
-  border-radius: 12px;
-  background: #191322;
-}
-
-.cp-brain-current .cp-brain-label {
-  margin: 0;
-  color: #e4d1ff;
-  font-size: 0.93rem;
-  font-weight: 650;
-  line-height: 1.35;
-}
-
-.cp-brain-current .cp-brain-description {
-  margin: 0.33rem 0 0;
-  overflow-wrap: anywhere;
-  color: #bfb3cb;
-  font-size: 0.82rem;
-  line-height: 1.43;
-}
-
-.cp-brain[data-stage="error"] .cp-brain-current {
-  border-color: #5d432f;
-  background: #241b15;
-}
-
-.cp-brain[data-stage="error"] .cp-brain-label {
-  color: #f3d3a9;
-}
-
-.cp-brain-history-title {
-  margin: 1.3rem 0 0.57rem;
-  color: var(--cp-brain-muted);
-  font: 620 0.68rem/1.2 ui-monospace, SFMono-Regular, Consolas, monospace;
-  letter-spacing: 0.095em;
-  text-transform: uppercase;
-}
-
-.cp-brain-log {
-  display: grid;
-  gap: 0.14rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.cp-brain-log:empty::after {
-  content: "Activity appears here as you work.";
-  color: var(--cp-brain-muted);
-  font-size: 0.81rem;
-}
-
-.cp-brain-log li {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 0.5rem;
-  padding: 0.36rem 0;
-  border-bottom: 1px solid #211e28;
-  color: #d3ccd9;
-  font-size: 0.8rem;
-  line-height: 1.3;
-}
-
-.cp-brain-log li:last-child { border-bottom: 0; }
-
-.cp-brain-log time {
-  flex: none;
-  color: var(--cp-brain-muted);
-  font: 0.69rem/1.3 ui-monospace, SFMono-Regular, Consolas, monospace;
-}
-
-@media (max-width: 690px) {
-  .cp-brain-stage { grid-template-columns: minmax(0, 1fr); }
-  .cp-brain-visual { min-height: clamp(14rem, 63vw, 21rem); }
-  .cp-brain-status {
-    padding: 1.15rem;
-    border-left: 0;
-    border-top: 1px solid var(--cp-brain-border);
-  }
-  .cp-brain h2.cp-brain-title { margin-bottom: 0.75rem; }
-}
-
-@media (max-width: 360px) {
-  .cp-brain-key,
-  .cp-brain-motion { font-size: 0.58rem; }
-  .cp-brain-key { left: 0.65rem; }
-  .cp-brain-motion { right: 0.65rem; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .cp-brain-motion { display: none; }
-}
+.net-toolbar button.soft:before{content:'';width:6px;height:11px;border-inline:2px solid currentColor}
+.net-toolbar button[aria-label="Play animation"]:before{width:0;height:0;border:6px solid transparent;border-right:0;border-left:9px solid currentColor}

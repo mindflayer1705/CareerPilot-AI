@@ -11,11 +11,11 @@
 <link rel="icon" href="media/mark.svg">
 <link rel="preload" href="media/7.webp" as="image">
 <link rel="preload" href="media/manrope.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=layered1">
 <link rel="stylesheet" href="accounts.css">
 <link rel="stylesheet" href="apply.css">
-<link rel="stylesheet" href="brain.css">
-<script src="app.mjs" type="module"></script>
+<link rel="stylesheet" href="brain.css?v=layered1">
+<script src="app.mjs?v=layered1" type="module"></script>
 </head>
 <body class="home">
 <header id="top"><div class="wrap row">
@@ -53,7 +53,9 @@
 </div>
 <div id="extra" hidden class="subfilters"><label><input id="world" type="checkbox"> Include overseas</label><label><input id="fresh" type="checkbox"> Posted in the last 7 days</label><label><input id="unsent" type="checkbox"> Hide applications sent</label><button class="textbtn" id="reset">Reset filters</button></div>
 <div class="tabs" id="types"><button data-type="" class="selected">All jobs</button><button data-type="zero">Freshers</button><button data-type="starter">Entry level</button><button data-type="intern">Internships</button><button data-type="train">Training & trainees</button><button data-type="unknown">Experience unstated</button></div>
-<p id="sync" role="status">Checking listings…</p>
+<div class="filter-summary" id="summary" hidden></div>
+<div class="job-tools"><div><p id="sync" role="status">Checking listings…</p><a href="#agent" id="watch">View live activity ↗</a></div>
+<label>Sort by <select id="order"><option value="rank">Best match</option><option value="recent">Newest first</option><option value="experience">Least experience</option></select></label></div>
 <div id="results"></div>
 <button class="soft" id="more" hidden>Show more jobs</button>
 <section id="external" class="pane" hidden><h3>Look beyond these listings</h3><p>Opening a job board shares the search role and location with that service.</p><div id="links" class="actions"></div></section>
@@ -65,7 +67,7 @@
 <div><section class="pane"><h3>Profile</h3><div id="traits"></div><label for="grad">Graduation year</label><input id="grad" type="number" min="1950" max="2100" placeholder="Optional"><label for="work">Years of experience</label><input id="work" type="number" min="0" max="60" step=".5" placeholder="Optional"><button class="soft" id="updateYears">Save experience</button></section>
 <section class="pane"><h3>Saved answers</h3><p id="answerCount"></p><button id="forget" class="soft">Clear saved answers</button></section></div></div>
 <section id="tailor" class="pane"><h3>Tailor for a role</h3><p>Select a tracked job to prioritize relevant skills and review what the listing asks for.</p><select id="target" aria-label="Tracked job"></select><div id="compare"></div></section></section>
-<section id="agent" class="page wrap interior" hidden><div class="row"><h2>Live agent</h2><button id="run" class="primary"><i data-icon="refresh-cw"></i>Check jobs</button></div><p>A visualization of real activity in this tab. Skills and roles are matched using rules.</p><div id="neural"></div></section>
+<section id="agent" class="page wrap interior" hidden><div class="row"><h2>Live agent</h2><button id="run" class="primary"><i data-icon="refresh-cw"></i>Check jobs</button></div><p>Follow activity in this tab. Select a layer to inspect it. The network illustrates rule-based matching.</p><div id="neural"></div></section>
 </main>
 <footer class="wrap row"><span>CareerPilot</span><button class="textbtn" id="privacy"><i data-icon="shield-check"></i>Privacy &amp; data</button></footer>
 <input type="file" id="file" accept=".pdf,.docx,.txt" hidden>

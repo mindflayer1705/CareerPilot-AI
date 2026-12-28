@@ -91,3 +91,25 @@ footer.wrap{border-top:1px solid var(--line);padding:22px 0 36px;color:#aaaab0;f
 .scenes{bottom:23px;gap:12px}.round{width:35px;height:35px;min-height:35px!important}.spec{font-size:.8rem}.account .ico{display:none}.account span{max-width:72px}.account{padding:8px 12px;font-size:.85rem;min-height:38px}.brand{font-size:1.16rem;gap:5px}.brand img{width:29px}#top .tools{flex-wrap:nowrap}#top .tools button{font-size:.81rem}#admin{padding:7px}#menu{width:37px;min-height:37px;height:37px}#opps{padding:27px 0}.sectionTitle{gap:6px}.titleline{gap:8px}.sectionTitle h2{font-size:1.54rem}#refresh span{font-size:.8rem}.searchbar{margin:14px 0}.pane,.card,.cpbox{padding:18px}.tabs{margin-inline:-5%;padding-inline:5%;scrollbar-width:none}#stats{grid-template-columns:1fr 1fr}.interior{padding:27px 0}.cpbox h2{font-size:1.28rem}.card h3{font-size:1.2rem}}
 @media(max-width:390px){.hero .primary,.hero .glass{padding:12px 10px;font-size:.84rem}.intro .actions{gap:7px}.brand{font-size:1rem}.account .ico{display:block}.account span{display:none}.hero-inner{padding-top:104px}.account{padding:9px}.searchbar label{padding:0 5px;gap:6px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+/* Search feedback stays visible when the filter tray is closed. */
+.job-tools,.job-tools>div,.job-tools label,.filter-summary{display:flex;align-items:center;gap:9px 15px;flex-wrap:wrap}
+.job-tools{justify-content:space-between;margin:15px 0 20px;font-size:.81rem;color:#aaaab5}
+.job-tools #sync{margin:0}
+.job-tools label{gap:8px}
+.job-tools select{background:#19191d;color:#f4f4fa;border-radius:10px;padding:8px 10px;border:1px solid var(--line);cursor:pointer}
+#watch,.filter-clear{color:#bcb5fc;font-weight:600}
+#watch:hover,.filter-clear:hover{text-decoration:underline}
+.filter-summary{margin-top:12px;gap:7px}
+.filter-pill,.filter-clear{font-size:.8rem;padding:6px 11px;overflow-wrap:anywhere}
+.filter-pill{background:#242133;color:#d9d1ff;border:1px solid #433b60;border-radius:10px;transition:background .2s}
+.filter-pill:hover{background:#3b3256}
+.searchbar:focus-within{border-color:#857cad;box-shadow:0 0 0 3px #ac91ff13}
+.checking #watch{color:#90ebd9}
+@media(prefers-reduced-motion:no-preference){
+ .checking :is(#run,#refresh) svg{animation:cp-turn 1.45s linear infinite}
+ .filter-pill{animation:unfold .24s var(--ease)}
+}
+@keyframes cp-turn{to{transform:rotate(1turn)}}
+/* Keep navigation in view on direct links to interior pages. */
+main>.interior{scroll-margin-top:85px}

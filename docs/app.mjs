@@ -1,6 +1,6 @@
 import {initAccounts} from './accounts.mjs'
 import {openApplication} from './apply.mjs'
-import {createBrain} from './brain.mjs'
+import {createBrain} from './brain.mjs?v=layered1'
 import {icons} from './icons.mjs'
 import {matcher,intern,starter,trainee,isSenior} from './engine.mjs'
 import {readResume} from './read.mjs'
@@ -21,7 +21,14 @@ const sent=s=>['applied','interview','offer','rejected'].includes(s)
 const json=async url=>{const r=await fetch(url,{credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(18000)});if(!r.ok)throw Error('Cannot load listings');return r.json()}
 let engine,feeds,jobs=[],shown=12,all=false,serial=0,refreshing=false,asof='',type='',tab='',accounts,epoch=0,profile=null,tracker={},answers={},toast,locked=true
 const motion=matchMedia('(prefers-reduced-motion: reduce)')
-const brain=createBrain($('neural'))
+function startVisualization(){
+ try{return createBrain($('neural'))}
+ catch{
+  $('neural').textContent='Visualization unavailable in this browser. You can still search for jobs.'
+  return {event(){},progress(){}}
+ }
+}
+const brain=startVisualization()
 function message(text){clearTimeout(toast);$('notice').textContent=text;$('notice').hidden=false;toast=setTimeout(()=>$('notice').hidden=true,4200)}
 function modal(title,...items){$('subject').textContent=title;$('content').replaceChildren(...items);$('modal').showModal()}
 function confirmAction(title,info,run){modal(title,node('p',info),btn('Confirm',()=>{$('modal').close();run()},'primary'))}
@@ -106,6 +113,7 @@ function showProfile(){
  $('tip').textContent='Review estimated experience in Résumé studio. Listings with unstated requirements need a manual check.'
 }
 function reset(){
+ $('order').value='rank'
  fields.forEach(k=>$(k).value='');for(const k of ['world','fresh','unsent'])$(k).checked=false
  type='';shown=12;for(const b of $('types').children)b.classList.toggle('selected',!b.dataset.type)
 }
@@ -160,17 +168,45 @@ function card(j,shared=[],role='',tracking=false){
  foot.append(view,btn(entry?.draft?'Review draft':'Prepare application',()=>apply(j)))
  box.append(foot);return box
 }
+function filterJobs(){
+ clearTimeout(filterTimer)
+ const count=render()
+ if(count!==undefined)brain.event('match',count.toLocaleString()+' results after filtering.')
+}
+function filterSummary(){
+ const box=$('summary')
+ box.replaceChildren()
+ for(const [id,title] of [['search','Search'],['city','Location'],['years','Years'],['world','Overseas included'],['fresh','Last 7 days'],['unsent','Unsent only']]){
+  const field=$(id),check=field.type==='checkbox'
+  if(check?!field.checked:!field.value.trim())continue
+  const text=check?title:title+' · '+field.value.trim()
+  const clear=btn(text+'  ×',()=>{
+   if(check)field.checked=false
+   else field.value=''
+   shown=12;filterJobs();$('filters').focus()
+  },'filter-pill')
+  clear.setAttribute('aria-label','Remove '+text)
+  box.append(clear)
+ }
+ box.hidden=!box.childElementCount&&!type
+ if(!box.hidden)box.append(btn('Clear all',()=>{reset();filterJobs();$('search').focus()},'filter-clear'))
+ for(const b of $('types').children)b.setAttribute('aria-pressed',String(b.dataset.type===type))
+}
 function render(){
  if(!engine)return
  const f=Object.fromEntries(fields.map(k=>[k,$(k).value]))
  f.world=$('world').checked;f.type=type
  const matches=engine.filter(jobs,all?null:profile,f).filter(({j})=>(!$('fresh').checked||Date.parse(j.date)>=Date.now()-604800000)&&(!$('unsent').checked||!sent(tracker[j.url]?.status)))
+ if($('order').value==='recent')matches.sort((a,b)=>(b.j.date||'').localeCompare(a.j.date||''))
+ if($('order').value==='experience')matches.sort((a,b)=>(a.j.months??Infinity)-(b.j.months??Infinity))
+ filterSummary()
  $('heading').textContent=profile&&!all?'Your matches':'Explore jobs'
  $('browse').hidden=!profile;$('browse').textContent=all?'Show my matches':'Browse all'
  $('count').textContent=matches.length.toLocaleString()+(f.world?' worldwide':' in India')
  $('results').replaceChildren(...matches.slice(0,shown).map(({j,shared,role})=>card(j,shared,role)))
  if(!matches.length)$('results').append(node('p','No jobs match these filters. Try a different role, reset filters or browse all jobs.','blank'))
  $('more').hidden=matches.length<=shown
+ $('more').textContent='Show '+Math.min(12,Math.max(0,matches.length-shown))+' more · '+Math.min(shown,matches.length)+' of '+matches.length
  const role=f.search.trim()||profile?.roles[0]||profile?.found[0]
  $('external').hidden=!role;$('links').replaceChildren()
  if(role){
@@ -179,12 +215,13 @@ function render(){
  }
  return matches.length
 }
+$('order').onchange=()=>{shown=12;render()}
 let filterTimer
-for(const k of [...fields,'world','fresh','unsent'])$(k).oninput=()=>{shown=12;clearTimeout(filterTimer);filterTimer=setTimeout(render,110)}
+for(const k of [...fields,'world','fresh','unsent'])$(k).oninput=()=>{shown=12;clearTimeout(filterTimer);filterTimer=setTimeout(filterJobs,180)}
 $('filters').onclick=()=>{$('extra').hidden=!$('extra').hidden;$('filters').setAttribute('aria-expanded',String(!$('extra').hidden))}
-$('types').onclick=e=>{if(!e.target.matches('button'))return;type=e.target.dataset.type;shown=12;for(const b of $('types').children)b.classList.toggle('selected',b.dataset.type===type);render()}
-$('reset').onclick=()=>{reset();render()}
-$('browse').onclick=()=>{all=!all;shown=12;render()}
+$('types').onclick=e=>{if(!e.target.matches('button'))return;type=e.target.dataset.type;shown=12;for(const b of $('types').children)b.classList.toggle('selected',b.dataset.type===type);filterJobs()}
+$('reset').onclick=()=>{reset();filterJobs()}
+$('browse').onclick=()=>{all=!all;shown=12;filterJobs()}
 $('more').onclick=()=>{shown+=12;render()}
 function download(name,text,mime='text/plain'){
  const url=URL.createObjectURL(new Blob([text],{type:mime})),a=node('a','');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),5000)
@@ -308,10 +345,15 @@ async function refresh(full=true){
  refreshing=true;$('refresh').disabled=$('run').disabled=true;brain.event('search','Checking public job boards.')
  const boards=Object.keys(feeds).filter(b=>full||/^(s_|l_(cred|fampay|ion|meesho|zeta)|g_(groww|druva|hackerrank|inmobi|slice))/.test(b))
  let ok=0,done=0,total=boards.length
+ brain.progress(0,0,total)
+ $('watch').textContent='Watch refresh ↗'
+ document.body.classList.add('checking')
  const byUrl=new Map(jobs.map(j=>[j.url,j]))
  async function worker(){
   while(boards.length){
    const board=boards.shift()
+   const employer=board.slice(2).replace(/[-_]/g,' ').replace(/^./,s=>s.toUpperCase())
+   let count=null
    try{
     const items=engine.normalize(board,await json(feeds[board]))
     const active=new Set(items.map(j=>j.url))
@@ -320,15 +362,22 @@ async function refresh(full=true){
      const old=byUrl.get(job.url)
      if(!old||old.title!==job.title)byUrl.set(job.url,job)
     }
-    ok++
+    count=items.length;ok++
    }catch{/* Keep the dated catalogue when a board is unreachable. */}
-   $('sync').textContent='Checking employer boards… '+(++done)+' of '+total
+   done++
+   brain.progress(done,ok,total)
+   brain.event(count===null?'miss':'board',employer+' · '+(count===null?'Could not update':count.toLocaleString()+' listings returned'))
+   $('sync').textContent='Checking employer boards… '+done+' of '+total
   }
  }
  await Promise.all([worker(),worker(),worker()])
  jobs=[...byUrl.values()]
  $('sync').textContent=ok?ok+' of '+done+' boards updated. Other listings checked '+asof+'.':'Live feeds unavailable. '+(jobs.length?'Showing listings checked '+asof+'.':'Try refreshing again later.')
- $('refresh').disabled=$('run').disabled=false;refreshing=false;render();brain.event(ok?'match':'error',$('sync').textContent)
+ $('watch').textContent='View live activity ↗'
+ document.body.classList.remove('checking')
+ $('refresh').disabled=$('run').disabled=false;refreshing=false
+ const results=render()
+ brain.event(ok?'match':'error',ok?results.toLocaleString()+' results with current filters · '+ok+' of '+done+' boards updated.':$('sync').textContent)
 }
 $('refresh').onclick=()=>refresh(true)
 $('run').onclick=()=>refresh(true)
