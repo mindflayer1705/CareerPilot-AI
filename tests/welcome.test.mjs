@@ -21,3 +21,10 @@ test('Special greetings match first names and keep the owner preview guest-only 
  assert.equal(await themeFor('MindFlayer.','other@example.com'),-1)
  assert.equal(await themeFor('Karishmaa'),-1)
 })
+test('Sketch and sword names work for members and guests',async()=>{
+ for(const email of ['','member@example.com']){
+  assert.equal(await themeFor(' Derin M',email),3)
+  assert.equal(await themeFor('TARUN',email),4)
+  assert.equal(await themeFor('Taruna',email),-1)
+ }
+})

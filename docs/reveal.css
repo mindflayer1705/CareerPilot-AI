@@ -86,3 +86,18 @@ h2{letter-spacing:-.04em}
 .red .land{display:none}
 
 @media(max-width:850px){.red #alias{font-size:min(14vw,9svh)}}
+.stage.sketch{--tone:#f9bb6a;--a:#e35c3f}
+.stage.ronin{--tone:#ffc098;--a:#fd6027}
+.sketch .land,.ronin .land{display:none}
+.sketch .shade{background:repeating-linear-gradient(0deg,#cee5fe0b 0 1px,transparent 1px 23px),radial-gradient(ellipse at top,#224555,#08141e 82%)}
+.ronin .shade{background:radial-gradient(ellipse at top,#65261d,#0e0b10 74%)}
+:is(.sketch,.ronin) #alias{font:700 clamp(32px,5vw,55px)/1.2 Georgia,serif;letter-spacing:.02em;white-space:nowrap}
+.sketch #alias{font-style:italic}
+:is(.sketch,.ronin) #alias svg{width:.8em;position:static;transform:none;margin-left:.22em}
+.sketch #wrong:after{height:.32em;background:repeating-linear-gradient(-5deg,#fa835b 0 2px,transparent 2px 4px);box-shadow:none}
+.ronin #wrong:after{transform:rotate(-13deg) scaleX(var(--cut,0))}
+.ronin #swarm:after{content:"";position:absolute;width:130%;top:52%;height:3px;left:-15%;background:#fff6cd;box-shadow:0 0 14px 3px #fc663d;transform:rotate(-16deg) scaleX(var(--slash,0));transform-origin:left;opacity:clamp(0,calc((1 - var(--slash,0))*4),1)}
+@media(max-width:850px){
+ :is(.sketch,.ronin) #alias{font-size:min(11.4vw,8svh)}
+ :is(.sketch,.ronin) #scene{width:min(77vw,32svh,315px)}
+}
