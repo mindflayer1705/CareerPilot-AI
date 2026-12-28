@@ -5,7 +5,7 @@ import {initAccounts} from './accounts.mjs?v=flow1'
 import {openApplication} from './apply.mjs?v=smart1'
 import {createBrain} from './brain.mjs?v=flow1'
 import {icons} from './icons.mjs'
-import {listing,matcher,intern,starter,trainee,isSenior} from './engine.mjs?v=flow1'
+import {listing,matcher,intern,starter,trainee,isSenior} from './engine.mjs?v=flow2'
 import {readResume} from './read.mjs'
 const $=id=>document.getElementById(id)
 const node=(tag,text,cls)=>{const el=document.createElement(tag);el.textContent=text;if(cls)el.className=cls;return el}

@@ -11,8 +11,15 @@ export const starter=j=>!isSenior(j)&&!j.months&&(j.months===0||/^entry$/i.test(
 // Some feeds put the minimum only in the title. Do not mistake a contract duration for experience.
 export function listing(j,now=Date.now()){
  const title=j.title.replaceAll('_',' ')
- const day=/\bwalk[ -]?in\b/i.test(title)&&title.match(/\b\d{1,2} [a-z]{3,9} 20\d\d\b/i)
- if(day && Date.parse(day[0]+' UTC')+86400000<now)return []
+ const day=/\bwalk[ -]?in\b/i.test(title)&&title.match(/\b(\d{1,2})(?:st|nd|rd|th)?\s+([a-z]{3,9})(?:,?\s+(20\d\d))?\b/i)
+ if(day){
+  const posted=new Date(j.date)
+  let year=Number(day[3])||posted.getUTCFullYear()
+  const event=()=>Date.parse(day[1]+' '+day[2]+' '+year+' UTC')
+  // A December announcement can invite applicants to a January drive.
+  if(!day[3]&&posted.getUTCMonth()===11&&/^jan/i.test(day[2]))year++
+  if(event()+86400000<now)return []
+ }
  const requirement=title.match(/\b(\d{1,2})\s*(?:\+|to\s*\d+|[-–]\s*\d+)?\s*(?:yrs?|years?)\b/i)
  if(requirement&&!/\b(contract|duration|term|bond|commitment|age|old)\b/i.test(title)){
   j.months=Math.max(j.months||0,Number(requirement[1])*12)
