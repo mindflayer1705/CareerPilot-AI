@@ -3,7 +3,7 @@ const profiles=[
  ['cat','Karishuu','K.','Karishma','Take it slow. The right role is worth a second look.'],
  ['red','Dhaneshvar','MindFlayer.','MindFlayer.','Welcome back. Your next opportunity is waiting.'],
  ['sketch','Derin','Dihrin','Derin','Welcome aboard, Dihrin. A new voyage starts with a single line. What will you draw today?'],
- ['ronin','Tarun','Zamsolos','Tarun','Welcome back, Zamsolos. Take a breath, pick your next challenge and make your move.']
+ ['ronin','Tarun','Zam Solos','Tarun','Welcome back, Zam Solos. Take a breath, pick your next challenge and make your move.']
 ]
 const bat=`<path d="M1 6Q17 6 24 18Q30 14 40 22L39 12L46 17Q50 15 54 17L61 12L60 22Q71 14 76 18Q85 5 99 6Q87 14 88 30Q75 25 73 39Q62 32 57 42L50 52L43 42Q38 32 27 39Q25 25 12 30Q13 14 1 6"/>`
 const vamp=`<path d="M9 63Q31 34 9 18L39 28L38 11L49 4L62 10L61 29L91 18Q68 32 93 63L60 48L50 59L40 48Z"/><path fill="#e1ddfc" d="M41 16L50 23L59 16L57 30L50 36L43 30M45 38L50 49L55 38"/><path stroke="#e73961" stroke-width="3" d="M42 23l5 2m6 0l5-2"/>`
@@ -18,9 +18,20 @@ const creature=`<g fill="currentColor">
 <path d="M102 148Q50 198 67 247Q64 204 128 148ZM534 174Q545 231 522 264Q561 217 547 181ZM131 267Q118 323 149 347Q128 306 150 257ZM455 275Q465 323 440 338Q455 307 434 274Z"/>
 </g>`
 // Anchor each decoration to actual glyphs so the position follows the font.
+function cutout(pirate){
+ const channel=pirate?'0 0 -6':'-6 0 0'
+ const crop=pirate?'722 45 438 488':'72 644 452 600'
+ return svg(`<defs><filter id="paper" color-interpolation-filters="sRGB">
+  <feColorMatrix values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  ${channel} 0 5.85"/>
+  <feComposite in2="SourceGraphic" operator="in"/>
+ </filter></defs><image href="media/profile-art.png" width="1254" height="1254" filter="url(#paper)"/>`,crop)
+}
 function lettering(i,name){
  if(i<2)return name+(i===0?svg(bat,'0 0 100 60'):svg(sitting))
- if(i>=3)return name+'<span id="crest" aria-hidden="true"></span>'
+ if(i>=3){
+  const anchor=i===3?name.length-1:name.indexOf('S')
+  return name.slice(0,anchor)+'<span class="perch">'+name[anchor]+'<span id="crest" aria-hidden="true">'+cutout(i===3)+'</span></span>'+name.slice(anchor+1)
+ }
  return 'Mind<span class="perch">Flayer<span id="crest" aria-hidden="true">'+svg(creature,'0 50 600 375')+'</span></span>.'
 }
 const svg=(body,view='0 0 100 100')=>'<svg aria-hidden="true" viewBox="'+view+'">'+body+'</svg>'
@@ -77,7 +88,7 @@ export async function themeFor(name,email=''){
 export function profileReveal(){
  const host=document.createElement('div')
  const root=host.attachShadow({mode:'open'})
- root.innerHTML=`<link rel="stylesheet" href="reveal.css?v=mix1"><dialog aria-label="Your profile"><div class="stage"><section id="profilePage">
+ root.innerHTML=`<link rel="stylesheet" href="reveal.css?v=flow1"><dialog aria-label="Your profile"><div class="stage"><section id="profilePage">
 <div class="row"><h2>Your profile</h2><button class="repeat">↻ Replay</button></div>
 <section id="intro" hidden><div class="art"><div class="land"></div><div class="shade"></div><div class="stars"></div><div id="portrait"></div><svg id="scene" viewBox="0 0 600 500"></svg></div>
 <div id="copy"><div id="old">Welcome, <span id="wrong"></span></div><div id="alias"></div></div>

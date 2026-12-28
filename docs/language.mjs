@@ -129,7 +129,7 @@ export function language(rules){
   }
   const exp=query.match(/\b(\d{1,2}(?:\.\d+)?)\s*(?:years?|yrs?)\b(?: of)?(?: experience)?/i)
   if(exp)query=query.replace(exp[0],' ')
-  const years=exp?Math.min(Number(exp[1]),f.years===''?Infinity:Number(f.years)):f.years
+  const years=exp?Number(exp[1]):f.years
   query=query.replace(/\b(?:entry[- ]level|new grad(?:uate)?|no experience)\b/gi,' fresher ')
   const alternatives=[]
   for(const part of query.split(/[,;|]|\bor\b/i)){

@@ -1,12 +1,13 @@
+import {experience} from './experience.mjs'
 import {fieldSkills} from './fields.mjs'
 const escapeRE=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')
-import {language,locationKey} from './language.mjs?v=mix1'
-const early=/\b(intern(ship)?|trainee|apprentice(ship)?|entry.level|junior|freshers?|new grad|graduate|campus|202[6-9] leadership)\b/i
-const senior=/\b(staff|principal|sr|senior|director|lead|vp|manager|head|ii|iii|iv|architect|executive director)\b/i
-export const isSenior=j=>senior.test(j.title)||/mid.senior|director|executive/i.test(j.level||'')
+import {language,locationKey} from './language.mjs?v=flow1'
+const early=/\b(intern(ship)?|trainee|apprentice(ship)?|entry.level|junior|jr|early career|freshers?|new grad|graduate|campus|202[6-9] leadership)\b/i
+const senior=/\b(staff (?:engineer|scientist|designer)|principal|sr|senior|director|lead|vp|manager|head|ii|iii|iv|architect|executive director|experienced|mid.level)\b/i
+export const isSenior=j=>senior.test(j.title)||/mid.senior|director|executive|experienced/i.test(j.level||'')
 export const intern=j=>/\bintern(ship)?\b/i.test(j.title+' '+(j.level||''))
 export const trainee=j=>j.training||/\b(trainee|apprentice(ship)?)\b/i.test(j.title)
-export const starter=j=>!isSenior(j)&&!j.months&&(j.months===0||early.test(j.title+' '+(j.level||'')))
+export const starter=j=>!isSenior(j)&&!j.months&&(j.months===0||/^entry$/i.test(j.level||"")||early.test(j.title+' '+(j.level||'')))
 // Some feeds put the minimum only in the title. Do not mistake a contract duration for experience.
 export function listing(j,now=Date.now()){
  const title=j.title.replaceAll('_',' ')
@@ -35,9 +36,7 @@ export function matcher(rules){
    if(regex.test(text)||n>=2)roles.push([name,n+(regex.test(text)?4:0)])
   }
   const year=Number(text.match(/(?:graduat\w*|class of|expected|batch|b\.?\s?tech|b\.e\b|bachelor)[^\n]{0,60}?\b(20[2-3]\d)\b/i)?.[1])
-  const years=text.match(/\b(\d{1,2}(?:\.\d)?)\+?\s*(?:years?|yrs?)\s+(?:of\s+)?(?:professional |work |relevant )?experience/i)
-  const beginner=!years&&(/\b(fresher|final.year student|new grad|entry.level)\b/i.test(text)||year>=new Date().getFullYear())
-  return {found,roles:roles.sort((a,b)=>b[1]-a[1]).map(x=>x[0]).slice(0,5),year,years:years?Number(years[1]):beginner?0:''}
+  return {found,roles:roles.sort((a,b)=>b[1]-a[1]).map(x=>x[0]).slice(0,5),year,...experience(text)}
  }
  function score(j,profile){
   const titleSkills=detect(j.title)
@@ -51,6 +50,7 @@ export function matcher(rules){
  function filter(jobs,p,f){
   const query=f.query||reader.interpret(jobs,f)
   const {years,flags}=query
+  const fresher=years!==''&&Number(years)===0
   const rows=[]
   for(const j of jobs){
    if(!f.world&&!j.india)continue
@@ -64,7 +64,9 @@ export function matcher(rules){
    if(p&&!result.points&&!query.explicitRole)continue
    rows.push({j,...result,related:relevance===10||relevance===15,rank:relevance*10+result.points+(starter(j)&&(p?.years===0||!p)?12:0)+(j.months===0?2:0)})
   }
-  return rows.sort((a,b)=>b.rank-a.rank||(b.j.date||'').localeCompare(a.j.date||''))
+  // Keep unsupported experience requirements behind confirmed beginner roles.
+  const tier=j=>starter(j)?2:(!isSenior(j)&&trainee(j)&&!j.months?1:0)
+  return rows.sort((a,b)=>(fresher?tier(b.j)-tier(a.j):0)||b.rank-a.rank||(b.j.date||'').localeCompare(a.j.date||''))
  }
  function normalize(board,data){
   const source=board[0],name=board.slice(2)

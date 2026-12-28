@@ -27,10 +27,11 @@ jobs:
         uses: actions/configure-pages@v5
         with:
           enablement: true
+      - run: mkdir publish && cp -r docs index.html publish/
       - name: Upload site
         uses: actions/upload-pages-artifact@v3
         with:
-          path: ./docs
+          path: publish
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4

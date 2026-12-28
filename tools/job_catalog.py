@@ -17,9 +17,9 @@ def fetch(board):
         else:
             data=httpx.get(feeds[board], timeout=30).raise_for_status().json()
         return list(records(board,data))
-    except (ValueError, KeyError, OSError, httpx.HTTPError) as exc:
+    except (ValueError, TypeError, AttributeError, KeyError, OSError, httpx.HTTPError) as exc:
         print('Skipped', board, str(exc)[:120])
-        return []
+        return None
 
 def records(board,data):
     provider,name=board.split('_',1)
@@ -63,12 +63,28 @@ def records(board,data):
         company={'razorpaysoftwareprivatelimited':'Razorpay','sentinellabs':'SentinelOne','fampay':'Fam','cred':'CRED','ion':'ION','inmobi':'InMobi','g2':'G2','mongodb':'MongoDB','towerresearchcapital':'Tower Research Capital'}.get(name,name.capitalize())
         yield dict(board=board,title=title,company=company,location=loc,url=url,date=date[:10],india=india,
                    skills=sorted(d.skills_in(title+' '+body)),months=m,training=training['training'],years=sorted(fit.graduation_years(body)))
+def merge(batches, previous, now):
+    failed = {board for board, rows in batches.items() if rows is None}
+    fresh = {j['url']: j for rows in batches.values() if rows for j in rows}
+    if len(failed) > .30 * len(batches) or len(fresh) < max(100, len(previous['jobs']) * .5):
+        raise RuntimeError('Incomplete refresh. Keeping previous catalog.')
+    for job in previous['jobs']:
+        if job['board'] not in failed:
+            continue
+        checked = job.get('lastChecked') or previous['asof']
+        if (now - datetime.fromisoformat(checked)).total_seconds() < 3 * 86400:
+            fresh.setdefault(job['url'], dict(job, lastChecked=checked))
+    print(len(failed), 'boards unavailable.')
+    return dict(asof=now.isoformat(), jobs=list(fresh.values()))
+
+
 if __name__=='__main__':
+    previous = json.loads((root/'catalog.json').read_text(encoding='utf-8'))
     with ThreadPoolExecutor(5) as pool:
-        jobs={j['url']:j for batch in pool.map(fetch,feeds) for j in batch}
-    if len(jobs)<100:raise RuntimeError('Too few job boards responded. Keeping previous catalog.')
-    data=dict(asof=datetime.now(timezone.utc).isoformat(),jobs=list(jobs.values()))
+        batches = dict(zip(feeds, pool.map(fetch, feeds)))
+    data = merge(batches, previous, datetime.now(timezone.utc))
+    jobs = data['jobs']
     rules=dict(skills=d.ROLE_SKILLS,aliases=d.SKILL_ALIASES,titles=d.ROLE_ALIASES,cities=fit.INDIA_LOCATIONS)
     for file,content in [('catalog',data),('rules',rules)]:
         (root/(file+'.json')).write_text(json.dumps(content,separators=(',',':'),ensure_ascii=False),encoding='utf-8')
-    print(len(jobs),'unique roles.',sum(j['india'] for j in jobs.values()),'in India.')
+    print(len(jobs),'unique roles.',sum(j['india'] for j in jobs),'in India.')

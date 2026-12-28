@@ -14,19 +14,11 @@ const events = {
  draft:[4,'Application opened'], saved:[5,'Tracker updated'], applied:[5,'Application recorded'],
  error:[-1,'Needs attention']
 }
-const colors=['#849bff','#b69bff','#a6acff','#68dfff','#6cf1e2','#c2fa82']
+const colors=['#bbc5c1','#c8d1cb','#d3dad6','#dde6dc','#d5e8d2','#c8e3c0']
 const time = new Intl.DateTimeFormat(undefined,{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false})
 function network(canvas) {
  const ctx=canvas.getContext('2d'), base=document.createElement('canvas')
  if(!ctx)return {pulse(){},select(){},play(){}}
- const sprites=colors.map(color=>{
-  const c=document.createElement('canvas')
-  c.width=c.height=64
-  const g=c.getContext('2d'), glow=g.createRadialGradient(32,32,0,32,32,32)
-  glow.addColorStop(0,color);glow.addColorStop(.3,color+'66');glow.addColorStop(1,color+'00')
-  g.fillStyle=glow;g.fillRect(0,0,64,64)
-  return c
- })
  let width=0,height=0,columns=[],signals=[],selected=-1,active=-1,boost=0
  let playing=false,visible=false,frame=0,last=0,t=0
  function resize(){
@@ -45,15 +37,26 @@ function network(canvas) {
   signals=[]
   let seed=408
   const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
-  for(let i=0;i<5;i++){
-   const gradient=g.createLinearGradient(columns[i][0].x,0,columns[i+1][0].x,0)
-   gradient.addColorStop(0,colors[i]);gradient.addColorStop(1,colors[i+1])
-   g.strokeStyle=gradient;g.lineWidth=.75
-   for(const a of columns[i])for(const b of columns[i+1]){
-    g.globalAlpha=(.045+random()*.15)*(1-.65*Math.abs(a.y-b.y)/h)
-    g.beginPath();g.moveTo(a.x,a.y);g.lineTo(b.x,b.y);g.stroke()
-    if(random()<(w<550 ? .18 : .12))signals.push({a,b,i,phase:random(),speed:.16+random()*.32})
+  // Cache continuous routes. Horizontal tangents let each curve enter and
+  // leave a layer at the same angle, even when the next branch is steep.
+  for(let group=0;group<9;group++){
+   const path=new Path2D()
+   for(let k=0;k<counts[2];k++){
+    let u=k/(counts[2]-1),prev
+    for(const col of columns){
+     const node=col[Math.round(u*(col.length-1))]
+     if(!prev)path.moveTo(node.x,node.y)
+     else{
+      const mid=(prev.x+node.x)/2
+      path.bezierCurveTo(mid,prev.y,mid,node.y,node.x,node.y)
+     }
+     prev=node
+     u=(u+(random()-.5)*(group<6?.38:1.2)+2)%2
+     if(u>1)u=2-u
+    }
    }
+   g.lineWidth=.8;g.strokeStyle='rgba(207,222,212,.085)';g.stroke(path)
+   signals.push({path,phase:group/9,speed:.105+random()*.055})
   }
   paint()
  }
@@ -61,32 +64,31 @@ function network(canvas) {
   if(!width)return
   ctx.clearRect(0,0,width,height)
   ctx.drawImage(base,0,0,width,height)
-  ctx.globalCompositeOperation='lighter'
-  for(const {a,b,i,phase,speed} of signals){
-   const u=(t*speed+phase)%1,x=a.x+(b.x-a.x)*u,y=a.y+(b.y-a.y)*u
-   const focus=i===selected||i+1===selected
-   const hot=(i===active||i+1===active)?boost:0
-   ctx.globalAlpha=Math.min(1,Math.sin(u*Math.PI)*(.55+hot+(focus ? .32 : 0)))
-   ctx.strokeStyle=colors[i];ctx.lineWidth=1
-   ctx.beginPath();ctx.moveTo(x-(b.x-a.x)*.045,y-(b.y-a.y)*.045);ctx.lineTo(x,y);ctx.stroke()
-   ctx.drawImage(sprites[i],x-5,y-5,10,10)
-   ctx.fillStyle='#fff';ctx.fillRect(x-.85,y-.85,1.7,1.7)
+  // Broad feathered light along the entire route, with no particle sprites.
+  for(const {path,phase,speed} of signals){
+   const x=((t*speed+phase)%1*2-.5)*width
+   const light=ctx.createLinearGradient(x-.5*width,0,x+.5*width,0)
+   light.addColorStop(0,'#c9d9c900')
+   light.addColorStop(.36,'#c9d9c922')
+   light.addColorStop(.58,'#e6f4e987')
+   light.addColorStop(.76,'#d7e9d729')
+   light.addColorStop(1,'#c9d9c900')
+   ctx.strokeStyle=light;ctx.lineWidth=.9;ctx.stroke(path)
   }
   columns.forEach((col,i)=>{
    const hot=i===active?boost:0
-   const radius=Math.min(width<550?3.1:4.4,height/columns[2].length*.32)
-   col.forEach(({x,y},k)=>{
-    const wave=.5+.5*Math.sin(t*1.7-i*1.2+k*.57)
-    const light=radius*(3+wave*2+hot*4+(i===selected?2:0))
-    ctx.globalAlpha=.46+wave*.38
-    ctx.drawImage(sprites[i],x-light,y-light,light*2,light*2)
-    ctx.globalAlpha=1;ctx.strokeStyle=colors[i];ctx.lineWidth=1.15
-    ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);ctx.stroke()
-    ctx.fillStyle=colors[i];ctx.globalAlpha=Math.min(1,.26+wave*.52+hot)
-    ctx.beginPath();ctx.arc(x,y,radius*.57,0,Math.PI*2);ctx.fill()
-   })
+   const radius=Math.min(width<550?2.5:3.6,height/columns[2].length*.29)
+   ctx.beginPath()
+   for(const {x,y} of col){
+    ctx.moveTo(x+radius,y)
+    ctx.arc(x,y,radius,0,Math.PI*2)
+   }
+   ctx.fillStyle=i===selected?'#dae8d6':'#171c1a'
+   ctx.fill()
+   ctx.globalAlpha=Math.min(1,.63+.12*Math.sin(t-i)+hot)
+   ctx.strokeStyle=colors[i];ctx.lineWidth=1+hot;ctx.stroke()
+   ctx.globalAlpha=1
   })
-  ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over'
  }
  function tick(now){
   const dt=last?Math.min(.05,(now-last)/1000):0

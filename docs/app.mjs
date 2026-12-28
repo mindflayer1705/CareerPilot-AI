@@ -1,10 +1,11 @@
+import {experience} from './experience.mjs'
 import {explore} from './fields.mjs'
 let browseSeed=Math.floor(Math.random()*2**32)
-import {initAccounts} from './accounts.mjs?v=mix1'
+import {initAccounts} from './accounts.mjs?v=flow1'
 import {openApplication} from './apply.mjs?v=smart1'
-import {createBrain} from './brain.mjs?v=layered1'
+import {createBrain} from './brain.mjs?v=flow1'
 import {icons} from './icons.mjs'
-import {listing,matcher,intern,starter,trainee,isSenior} from './engine.mjs?v=mix1'
+import {listing,matcher,intern,starter,trainee,isSenior} from './engine.mjs?v=flow1'
 import {readResume} from './read.mjs'
 const $=id=>document.getElementById(id)
 const node=(tag,text,cls)=>{const el=document.createElement(tag);el.textContent=text;if(cls)el.className=cls;return el}
@@ -20,7 +21,7 @@ const btn=(title,run,cls='soft',symbol)=>{const el=node('button',title,cls);el.o
 const fields=['search','city','years']
 const statuses={saved:'Saved',draft:'Draft',applied:'Applied',interview:'Interview',offer:'Offer',rejected:'Rejected'}
 const sent=s=>['applied','interview','offer','rejected'].includes(s)
-const json=async url=>{const r=await fetch(url,{credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(18000)});if(!r.ok)throw Error('Cannot load listings');return r.json()}
+const json=async url=>{const r=await fetch(url,{cache:url.includes('catalog.json')?'no-cache':'default',credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(18000)});if(!r.ok)throw Error('Cannot load listings');return r.json()}
 let engine,feeds,jobs=[],shown=12,all=false,serial=0,refreshing=false,asof='',type='',tab='',accounts,epoch=0,profile=null,tracker={},answers={},toast,locked=true
 const motion=matchMedia('(prefers-reduced-motion: reduce)')
 function startVisualization(){
@@ -110,10 +111,11 @@ $('admin').onclick=()=>accounts?.admin()
 document.addEventListener('careerpilot:account-permissions',updateBadge)
 const session=initAccounts({onChange:restore}).then(a=>{accounts=a;return restore()}).catch(()=>message('Could not start account storage. Please reload.'))
 function showProfile(){
+ if(profile && profile.years==='' && !profile.experienceSource)Object.assign(profile,experience(profile.text||''))
  updateBadge();$('years').value=profile?.years??''
  if(!profile)return
  $('skills').replaceChildren(...[...profile.found,...profile.roles].map(s=>node('span',label(s),'tag hit')))
- $('tip').textContent='Review estimated experience in Résumé studio. Listings with unstated requirements need a manual check.'
+ $('tip').textContent=(profile.years===0?'Fresher focus · Entry-level jobs, internships and training first. Check unstated requirements.':profile.years!==''?'Matching up to '+profile.years+' years of experience.':'All experience levels.')+' Edit years below or save a preference in Résumé studio.'
 }
 function reset(){
  $('order').value='rank'
@@ -155,6 +157,7 @@ function card(j,shared=[],role='',tracking=false){
  for(const t of shared.slice(0,5))tags.append(node('span',label(t),'tag hit'))
  if(role&&!shared.length)tags.append(node('span','Role match · '+role,'tag hit'))
  box.append(top,node('h3',j.title),city,tags)
+ if(j.lastChecked)box.append(node('p','Cached · last checked '+j.lastChecked.slice(0,10),'note'))
  if(j.note)box.append(node('p',j.note,'note'))
  box.append(node('span',[j.date?'Posted '+j.date:'Posting date unavailable',entry&&statuses[entry.status]].filter(Boolean).join(' · '),'mini'))
  if(tracking){
@@ -212,11 +215,12 @@ function render(){
  if($('order').value==='recent')matches.sort((a,b)=>(b.j.date||'').localeCompare(a.j.date||''))
  if($('order').value==='experience')matches.sort((a,b)=>(a.j.months??Infinity)-(b.j.months??Infinity))
  filterSummary()
- $('heading').textContent=query.explicitRole?'Search results':profile&&!all?'Your matches':'Explore jobs'
+ $('heading').textContent=profile&&!all&&query.years!==''&&Number(query.years)===0&&!type?'Fresher matches':query.explicitRole?'Search results':profile&&!all?'Your matches':'Explore jobs'
  $('browse').hidden=!profile;$('browse').textContent=all?'Show my matches':'Browse all'
  $('count').textContent=matches.length.toLocaleString()+(f.world?' worldwide':' in India')
  $('results').replaceChildren(...matches.slice(0,shown).map(({j,shared,role,related})=>{
   const item=card(j,shared,role)
+  if(query.years!==''&&Number(query.years)===0&&!starter(j)&&j.months==null)item.querySelector('.tags').append(node('span','Verify eligibility','tag'))
   if(related)item.querySelector('.tags').append(node('span','Related role','tag hit'))
   return item
  }))
@@ -326,7 +330,7 @@ $('target').onchange=()=>{
 $('updateYears').onclick=safe(async()=>{
  if(!profile)return message('Add a résumé first.')
  if(!$('grad').reportValidity()||!$('work').reportValidity())return
- await change(()=>({profile:{...profile,year:Number($('grad').value)||null,years:$('work').value===''?'':Number($('work').value)}}));showProfile();message('Profile updated.')
+ await change(()=>({profile:{...profile,experienceSource:'manual',year:Number($('grad').value)||null,years:$('work').value===''?'':Number($('work').value)}}));showProfile();message('Profile updated.')
 })
 $('forget').onclick=()=>confirmAction('Clear reusable answers?','Existing job-specific drafts will remain.',safe(async()=>{await change(()=>({answers:{}}));studio()}))
 $('clear').onclick=$('erase').onclick=()=>confirmAction('Clear your résumé?','Your tracked jobs, saved answers and drafts will remain.',safe(async()=>{
@@ -383,7 +387,7 @@ for(const type of ['dragover','dragleave','drop'])window.addEventListener(type,e
  if(type==='drop'&&!document.querySelector('dialog[open]')&&e.dataTransfer.files[0])analyze(e.dataTransfer.files[0])
 })
 $('privacy').onclick=()=>modal('Privacy & data',node('p','Guest résumés, answers and applications stay in this tab’s session storage. Closing the tab normally clears them. Signed-in workspaces save extracted text, answers and drafts in the account database. The original file is read locally.'),node('p','Account administrators can see member emails and activity totals. Job boards receive network requests for public postings. Applying or using external search links shares information with the destination you choose.'),node('p','Verify requirements and answers before submitting. Never pay a recruiting fee.'),btn('Clear workspace',()=>confirmAction('Clear workspace?','Delete your résumé, answers and all application records in this workspace.',safe(async()=>{await change(()=>({profile:null,tracker:{},answers:{}}));if(!accounts.user)try{sessionStorage.removeItem('cp.guest.hello')}catch{};await restore();message('Workspace cleared.')}))))
-const ready=Promise.all(['rules','feeds','catalog','spotlight'].map(n=>json('./'+n+'.json?v=mix1'))).then(([rules,sources,catalog,extra])=>{
+const ready=Promise.all(['rules','feeds','catalog','spotlight'].map(n=>json('./'+n+'.json?v=flow1'))).then(([rules,sources,catalog,extra])=>{
  engine=matcher(rules);feeds=sources
  asof=catalog.asof.slice(0,10)
  const age=(Date.now()-Date.parse(catalog.asof))/86400000
@@ -413,7 +417,7 @@ async function refresh(full=true){
     for(const job of items){
      const old=byUrl.get(job.url)
      if(!old||old.title!==job.title)byUrl.set(job.url,job)
-     else byUrl.set(job.url,{...old,location:job.location,india:job.india,date:job.date||old.date})
+     else byUrl.set(job.url,{...old,lastChecked:null,location:job.location,india:job.india,date:job.date||old.date})
     }
     count=items.length;ok++
    }catch{/* Keep the dated catalogue when a board is unreachable. */}
