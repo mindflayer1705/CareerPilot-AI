@@ -1,9 +1,9 @@
 import {experience} from './experience.mjs'
 import {explore} from './fields.mjs'
 let browseSeed=Math.floor(Math.random()*2**32)
-import {initAccounts} from './accounts.mjs?v=flow1'
+import {initAccounts} from './accounts.mjs?v=ink3'
 import {openApplication} from './apply.mjs?v=smart1'
-import {createBrain} from './brain.mjs?v=flow1'
+import {createBrain} from './brain.mjs?v=ink3'
 import {icons} from './icons.mjs'
 import {listing,matcher,intern,starter,trainee,isSenior} from './engine.mjs?v=flow2'
 import {readResume} from './read.mjs'

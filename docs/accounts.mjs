@@ -1,4 +1,4 @@
-import {profileReveal,themeFor} from './reveal.mjs?v=flow1'
+import {profileReveal,themeFor} from './reveal.mjs?v=ink3'
 import { accountConfig } from './config.mjs?v=flow1'
 import {displayName,welcomeDialog} from './welcome.mjs?v=welcome1'
 

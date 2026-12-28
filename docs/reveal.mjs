@@ -18,19 +18,28 @@ const creature=`<g fill="currentColor">
 <path d="M102 148Q50 198 67 247Q64 204 128 148ZM534 174Q545 231 522 264Q561 217 547 181ZM131 267Q118 323 149 347Q128 306 150 257ZM455 275Q465 323 440 338Q455 307 434 274Z"/>
 </g>`
 // Anchor each decoration to actual glyphs so the position follows the font.
-function cutout(pirate){
- const channel=pirate?'0 0 -6':'-6 0 0'
- const crop=pirate?'722 45 438 488':'72 644 452 600'
- return svg(`<defs><filter id="paper" color-interpolation-filters="sRGB">
-  <feColorMatrix values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  ${channel} 0 5.85"/>
-  <feComposite in2="SourceGraphic" operator="in"/>
- </filter></defs><image href="media/profile-art.png" width="1254" height="1254" filter="url(#paper)"/>`,crop)
-}
+// Original letter ornaments. All geometry scales with the name.
+const hat=`
+<path fill="#ffcd71" d="M23 42Q25 6 55 6Q85 6 88 42Z"/>
+<path fill="#ffe2a1" d="M29 30Q34 7 59 9Q39 11 36 31Z"/>
+<path stroke="#ab562a" stroke-width="2" stroke-linecap="round" fill="none" d="M46 18l-1 5m10-8v5m10-2 1 5M74 23l1 4"/>
+<path fill="#ea4731" d="M24 30Q54 36 86 30L88 42Q54 47 22 42Z"/>
+<path fill="#b25a24" d="M2 46Q5 58 55 58Q105 57 108 46Z"/>
+<path fill="#ffce74" d="M2 46Q4 42 24 40Q56 46 87 40Q107 42 108 46C105 57 4 57 2 46Z"/>
+<path stroke="#fff1c2" stroke-width="2" fill="none" d="M7 46Q15 51 40 51"/>`
+const blade=`
+<path fill="#fff9e7" d="M64 36Q161 38 237 7Q218 35 65 45Z"/>
+<path fill="#bc9c77" d="M65 36Q160 38 236 7Q168 36 65 41Z"/>
+<path fill="#f4be70" d="M54 24Q60 18 63 24L68 55Q64 61 60 56Z"/>
+<path stroke="#ffdc98" stroke-width="3" fill="#391f1a" d="M6 41L55 35L57 47L8 53Z"/>
+<path stroke="#ffc678" stroke-width="4" fill="none" d="M11 41l8 10 6-12 8 10 6-12 9 10 5-10"/>
+<path fill="#ed6340" d="M13 47C5 64 28 57 39 72C32 55 16 61 13 47M14 48Q10 63 4 65Q17 64 14 48"/>
+<path fill="#ffe9b5" d="M182 3L185 17L195 20L185 22L182 36L179 22L169 20L179 17Z"/>`
 function lettering(i,name){
  if(i<2)return name+(i===0?svg(bat,'0 0 100 60'):svg(sitting))
  if(i>=3){
-  const anchor=i===3?name.length-1:name.indexOf('S')
-  return name.slice(0,anchor)+'<span class="perch">'+name[anchor]+'<span id="crest" aria-hidden="true">'+cutout(i===3)+'</span></span>'+name.slice(anchor+1)
+  const anchor=i===3?0:name.indexOf('S')
+  return name.slice(0,anchor)+'<span class="perch">'+name[anchor]+'<span id="crest" aria-hidden="true">'+(i===3?svg(hat,'0 0 110 60'):svg(blade,'0 0 240 76'))+'</span></span>'+name.slice(anchor+1)
  }
  return 'Mind<span class="perch">Flayer<span id="crest" aria-hidden="true">'+svg(creature,'0 50 600 375')+'</span></span>.'
 }
@@ -88,7 +97,7 @@ export async function themeFor(name,email=''){
 export function profileReveal(){
  const host=document.createElement('div')
  const root=host.attachShadow({mode:'open'})
- root.innerHTML=`<link rel="stylesheet" href="reveal.css?v=flow1"><dialog aria-label="Your profile"><div class="stage"><section id="profilePage">
+ root.innerHTML=`<link rel="stylesheet" href="reveal.css?v=ink3"><dialog aria-label="Your profile"><div class="stage"><section id="profilePage">
 <div class="row"><h2>Your profile</h2><button class="repeat">↻ Replay</button></div>
 <section id="intro" hidden><div class="art"><div class="land"></div><div class="shade"></div><div class="stars"></div><div id="portrait"></div><svg id="scene" viewBox="0 0 600 500"></svg></div>
 <div id="copy"><div id="old">Welcome, <span id="wrong"></span></div><div id="alias"></div></div>
@@ -109,7 +118,7 @@ function prepare(i){
  $('#alias').innerHTML=lettering(i,name)
  $('#portrait').innerHTML=i>=3?'<span></span>':''
  $('#after p').textContent=copy
- $('#scene').innerHTML=i===3?voyage:i===4?spirit:illustration(i)
+ $('#scene').innerHTML=i===3?voyage:i===4?autumn:illustration(i)
  $('#scene').style.filter=''
  $('#alias').style.clipPath=''
  $('#intro').hidden=false
@@ -156,7 +165,9 @@ function draw(sec){
  if(i>=2){
   const f=ease((t-3.06)/.75)
   $('#crest').style.opacity=f
-  $('#crest').style.transform='translateY('+((f-1)*16)+'px) rotate('+((1-f)*(i===3?-36:0))+'deg) scale('+(f+.1*Math.sin(f*Math.PI))+')'
+  $('#crest').style.transform=i===4
+   ? 'translateX('+((f-1)*65)+'%)'
+   : 'translateY('+((f-1)*18)+'px) rotate('+((1-f)*(i===3?-36:0))+'deg) scale('+(f+.1*Math.sin(f*Math.PI))+')'
  }
  if(i>=3){
   const sail=i===3, reveal=ease((t-(sail?.62:1.26))/1.28)
@@ -223,11 +234,11 @@ const voyage=`
 <g id="ship" fill="#ffc989" stroke="#411415" stroke-width="3">
  <path d="M-44 -2Q0 8 44 -10L25 17H-25ZM1 -8V-76L39 -60L4 -52M-4 -53L-37 -12H-4ZM7 -48Q35 -40 34 -14H7Z"/>
 </g>`
-const spirit=`
-<g fill="none" stroke="#97efff">
+const autumn=`
+<g fill="none" stroke="#f6bf81">
  <circle id="trace" cx="300" cy="250" r="211" stroke-width="4" pathLength="1" stroke-dasharray="1"/>
  <circle cx="300" cy="250" r="226" stroke-width="2" stroke-dasharray="66 18 9 16"/>
  <path d="M-131 463Q104 439 173 396M430 92Q600 48 700 -24" stroke-width="4"/>
 </g>
-<g id="wisps" fill="#a5f9ff">${Array.from({length:16},(_,j)=>
- '<path transform="translate('+((j%2?525:-155)+(j*53)%230)+' '+(180+j*21)+') scale('+(j%4+1)*.45+')" d="M0 0Q-22 -16 11 -46Q2 -30 15 -25Q25 -6 0 0Z"/>').join('')}</g>`
+<g id="wisps" fill="#f3a061">${Array.from({length:16},(_,j)=>
+ '<path transform="translate('+((j%2?525:-155)+(j*53)%230)+' '+(180+j*21)+') scale('+(j%4+1)*.45+')" d="M0 0Q-10 -16 12 -25Q15 -7 0 0Z"/>').join('')}</g>`

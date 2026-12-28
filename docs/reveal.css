@@ -87,11 +87,11 @@ h2{letter-spacing:-.04em}
 @media(max-width:850px){.red #alias{font-size:min(14vw,9svh)}}
 #portrait{display:none}
 .stage.sketch{--tone:#ffd193;--a:#e35c3f}
-.stage.ronin{--tone:#baf4ff;--a:#56daff}
+.stage.ronin{--tone:#ffdfae;--a:#f3a361}
 :is(.sketch,.ronin,.red) #intro{container-type:size}
 :is(.sketch,.ronin) .land{display:none}
-.sketch .shade{background:radial-gradient(ellipse at top,#882d21,#2d0c12 56%,#10090b)}
-.ronin .shade{background:radial-gradient(ellipse at top,#17596a,#0b1c29 55%,#060b14)}
+.sketch .shade{background:radial-gradient(ellipse at top,#894036,#2b1b1a 56%,#130f10)}
+.ronin .shade{background:radial-gradient(ellipse at top,#73482f,#221c1a 55%,#100f10)}
 :is(.sketch,.ronin,.red) #copy{position:absolute;top:48%;width:100%;left:0;text-align:center}
 :is(.sketch,.ronin,.red) #old{font-size:min(5.2cqh,6cqw)}
 #portrait span{background:url(media/profile-art.png) no-repeat;background-size:201% 201%}
@@ -103,7 +103,7 @@ h2{letter-spacing:-.04em}
 .ronin #alias{font:normal min(12cqh,15cqw)/1.1 Georgia,serif;letter-spacing:-.035em}
 .sketch #wrong:after{height:.32em;background:repeating-linear-gradient(-5deg,#fa835b 0 2px,transparent 2px 4px);box-shadow:none}
 .ronin #wrong:after{transform:rotate(-13deg) scaleX(var(--cut,0))}
-.ronin #swarm:after{content:"";position:absolute;width:145%;top:74%;height:3px;left:-22%;background:white;box-shadow:0 0 15px 4px #74eaff;transform:rotate(-15deg) scaleX(var(--slash,0));transform-origin:left;opacity:clamp(0,calc((1 - var(--slash,0))*4),1)}
+.ronin #swarm:after{content:"";position:absolute;width:145%;top:74%;height:3px;left:-22%;background:white;box-shadow:0 0 15px 4px #ffbe79;transform:rotate(-15deg) scaleX(var(--slash,0));transform-origin:left;opacity:clamp(0,calc((1 - var(--slash,0))*4),1)}
 .red #scene{top:23%;width:min(88cqw,69cqh);mask-image:radial-gradient(ellipse at center,black 45%,transparent 73%)}
 .red #alias{font-size:min(14cqh,17cqw)}
 .perch{position:relative;display:inline-block}
@@ -112,8 +112,9 @@ h2{letter-spacing:-.04em}
 .red #crest{width:1.04em;left:7%;bottom:85%;color:#ffa78e}
 
 
-:is(.sketch,.ronin) #alias{margin:19cqh auto 0}
-:is(.sketch,.ronin) #crest{left:50%;translate:-50% 0;bottom:74%}
-.sketch #crest{width:min(18cqh,22cqw);rotate:7deg}
-.ronin #crest{width:min(15cqh,19cqw);rotate:-6deg}
+:is(.sketch,.ronin) .stars{opacity:.36}
+:is(.sketch,.ronin) #alias{margin:14cqh auto 0}
+:is(.sketch,.ronin) #crest{left:50%;translate:-50% 0}
+.sketch #crest{width:.94em;bottom:76%;rotate:-15deg;left:67%}
+.ronin #crest{width:2.15em;bottom:54%;rotate:-4deg}
 .ronin #alias{font-size:min(12cqh,14cqw);word-spacing:.05em}

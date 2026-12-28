@@ -35,29 +35,34 @@ function network(canvas) {
    x:(i+.5)*w/6,y:h/2+(k/(n-1)-.5)*(h-42)*(.45+.55*n/counts[2])
   })))
   signals=[]
-  let seed=408
-  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
-  // Cache continuous routes. Horizontal tangents let each curve enter and
-  // leave a layer at the same angle, even when the next branch is steep.
-  for(let group=0;group<9;group++){
+  // Route neighboring signals together in ribbons through the six layers.
+  // Shared tangents at every layer keep the lines continuous.
+  const bands=[
+   [0,0,0,0,0,0],
+   [0,.24,.39,-.19,-.32,0],
+   [0,-.24,-.39,.19,.32,0],
+   [0,.11,-.24,-.36,.14,0],
+   [0,-.11,.24,.36,-.14,0]
+  ]
+  bands.forEach((offsets,group)=>{
    const path=new Path2D()
    for(let k=0;k<counts[2];k++){
-    let u=k/(counts[2]-1),prev
-    for(const col of columns){
-     const node=col[Math.round(u*(col.length-1))]
+    const u=k/(counts[2]-1)
+    let prev
+    columns.forEach((col,i)=>{
+     const v=u+offsets[i]*Math.sin(Math.PI*u)
+     const node=col[Math.round(Math.max(0,Math.min(1,v))*(col.length-1))]
      if(!prev)path.moveTo(node.x,node.y)
      else{
       const mid=(prev.x+node.x)/2
       path.bezierCurveTo(mid,prev.y,mid,node.y,node.x,node.y)
      }
      prev=node
-     u=(u+(random()-.5)*(group<6?.38:1.2)+2)%2
-     if(u>1)u=2-u
-    }
+    })
    }
-   g.lineWidth=.8;g.strokeStyle='rgba(207,222,212,.085)';g.stroke(path)
-   signals.push({path,phase:group/9,speed:.105+random()*.055})
-  }
+   g.lineWidth=.9;g.strokeStyle='rgba(220,228,217,.18)';g.stroke(path)
+   signals.push({path,phase:group/bands.length,speed:.14})
+  })
   paint()
  }
  function paint(){
@@ -69,11 +74,11 @@ function network(canvas) {
    const x=((t*speed+phase)%1*2-.5)*width
    const light=ctx.createLinearGradient(x-.5*width,0,x+.5*width,0)
    light.addColorStop(0,'#c9d9c900')
-   light.addColorStop(.36,'#c9d9c922')
-   light.addColorStop(.58,'#e6f4e987')
-   light.addColorStop(.76,'#d7e9d729')
+   light.addColorStop(.36,'#f3f7ed34')
+   light.addColorStop(.58,'#dbfbb7c9')
+   light.addColorStop(.76,'#daefbd38')
    light.addColorStop(1,'#c9d9c900')
-   ctx.strokeStyle=light;ctx.lineWidth=.9;ctx.stroke(path)
+   ctx.strokeStyle=light;ctx.lineWidth=1.1;ctx.stroke(path)
   }
   columns.forEach((col,i)=>{
    const hot=i===active?boost:0
