@@ -1,3 +1,4 @@
+import {profileReveal,themeFor} from './reveal.mjs'
 import { accountConfig } from './config.mjs?v=welcome1'
 import {displayName,welcomeDialog} from './welcome.mjs?v=welcome1'
 
@@ -29,6 +30,22 @@ export async function initAccounts({onChange = () => {}} = {}) {
   let recovery = false, mode = 'login', view = 0, guestMemory = null
   let authError = '', pendingWelcome=null
   const welcome=welcomeDialog()
+  const reveal=profileReveal()
+  let guestTheme=-1
+  async function present(person,visits,profile=false){
+    const theme=await themeFor(person.name,person.email)
+    if(person!==user||recovery)return
+    if(theme<0){
+      if(profile)open()
+      else welcome.show(person.name,visits)
+    }else if(profile)reveal.show(theme,'Your account',open)
+    else reveal.show(theme,'Continue')
+  }
+  function profile(){
+    if(user&&!recovery)return present(user,0,true)
+    if(!user&&guestTheme>=0)return reveal.show(guestTheme,'Guest settings',open)
+    open()
+  }
   const callback=new URL(location.href).searchParams.has('code')
   function greet(){
     const next=pendingWelcome
@@ -43,7 +60,7 @@ export async function initAccounts({onChange = () => {}} = {}) {
       localStorage.setItem(key,String(visits+1))
     }catch{}
     if(dialog.open)dialog.close()
-    welcome.show(user.name,visits)
+    present(user,visits)
     // Only presentation metadata. Never use these fields to grant access.
     auth.updateUser({data:{cp_visits:visits+1}}).catch(()=>{})
   }
@@ -109,6 +126,8 @@ export async function initAccounts({onChange = () => {}} = {}) {
     const id = next?.id ?? null
     if (id === (user?.id ?? null)) return false
     welcome.close()
+    reveal.close()
+    guestTheme=-1
     pendingWelcome=next||null
     user = next ? {id, email:next.email ?? '',name:displayName(next)} : null
     revision = null
@@ -195,14 +214,16 @@ export async function initAccounts({onChange = () => {}} = {}) {
       label.append(name)
       const submit=element('button','Continue as guest','cp-primary')
       form.append(label,submit)
-      form.onsubmit=e=>{
+      form.onsubmit=async e=>{
         e.preventDefault()
         const value=name.value.trim()
+        guestTheme=await themeFor(value)
         dialog.close()
         if(!value)return
         const count=last.name===value&&Number.isSafeInteger(last.count)?last.count:0
         try{sessionStorage.setItem('cp.guest.hello',JSON.stringify({name:value,count:count+1}))}catch{}
-        welcome.show(value,count,true)
+        if(guestTheme>=0)reveal.show(guestTheme,'Find jobs')
+        else welcome.show(value,count,true)
       }
       body.append(form,element('p','Guest work stays in this tab. Close it to end the guest session.','cp-footnote'))
       return
@@ -356,5 +377,5 @@ export async function initAccounts({onChange = () => {}} = {}) {
       revision=rows[0].revision
     })
   }
-  return {open,admin,load,save,get user(){return user},get isAdmin(){return isAdmin},get configured(){return configured&&Boolean(auth)}}
+  return {open,profile,admin,load,save,get user(){return user},get isAdmin(){return isAdmin},get configured(){return configured&&Boolean(auth)}}
 }

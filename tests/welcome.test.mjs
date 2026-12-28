@@ -12,3 +12,12 @@ test('First welcome and returning greetings rotate separately',()=>{
  assert.equal(new Set([0,1,2,3,4].map(n=>greeting(n)[0])).size,5)
  assert.deepEqual(greeting(5),greeting(1))
 })
+
+import {themeFor} from '../docs/reveal.mjs'
+test('Special greetings match first names and keep the owner preview guest-only by name',async()=>{
+ assert.equal(await themeFor('NITHEESH Kumar'),0)
+ assert.equal(await themeFor('Karishma'),1)
+ assert.equal(await themeFor('MindFlayer.'),2)
+ assert.equal(await themeFor('MindFlayer.','other@example.com'),-1)
+ assert.equal(await themeFor('Karishmaa'),-1)
+})

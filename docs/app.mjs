@@ -1,4 +1,4 @@
-import {initAccounts} from './accounts.mjs?v=welcome1'
+import {initAccounts} from './accounts.mjs?v=profile2'
 import {openApplication} from './apply.mjs?v=smart1'
 import {createBrain} from './brain.mjs?v=layered1'
 import {icons} from './icons.mjs'
@@ -103,7 +103,7 @@ function change(fn){
  return work
 }
 const safe=fn=>async(...args)=>{try{return await fn(...args)}catch(e){message(e.message)}}
-$('account').onclick=()=>accounts?.open()
+$('account').onclick=()=>accounts?.profile()
 $('admin').onclick=()=>accounts?.admin()
 document.addEventListener('careerpilot:account-permissions',updateBadge)
 const session=initAccounts({onChange:restore}).then(a=>{accounts=a;return restore()}).catch(()=>message('Could not start account storage. Please reload.'))
