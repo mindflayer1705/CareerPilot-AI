@@ -1,3 +1,4 @@
+import {dress,followPage} from './details.mjs?v=notes1'
 import {createSecrets} from "./secrets.mjs?v=stars1"
 import {signature} from './reveal.mjs?v=portal2'
 import {experience} from './experience.mjs'
@@ -45,6 +46,7 @@ function route(){
  $('hero').hidden=!accounts||!!profile||!!accounts?.user;$('profile').hidden=!profile
  for(const el of document.querySelectorAll('main>.page'))el.hidden=el.id!==(where==='jobs'?'finder':where)
  for(const a of $('nav').children){if(a.hash==='#'+(where==='dashboardPage'?'dashboard':where))a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')}
+ followPage()
  $('nav').classList.remove('open');$('menu').setAttribute('aria-expanded','false')
  if(where==='dashboardPage')showMembers()
  else clearMembers()
@@ -79,6 +81,7 @@ function updateBadge(){
  $('admin').hidden=!accounts?.isAdmin
  const person=accounts?.user, theme=signature(person?.theme)
  syncSecrets(person,theme)
+ dress(theme)
  const alias=theme?.alias||person?.name?.split(' ')[0]||'Sign in'
  $('who').textContent=alias
  $('member').hidden=!person
