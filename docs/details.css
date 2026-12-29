@@ -62,7 +62,6 @@ body[data-theme]:not([data-theme=""]) .searchbar:focus-within{box-shadow:0 0 0 1
 #postCopy p{font:15px/1.55 Manrope;color:#cbcbd0;margin:0}
 #postcard .row{border-top:1px dashed #ffffff28;padding:12px 7%;font-size:13px;color:var(--soft);justify-content:space-between}
 #postcard .row em{font:26px Caveat;color:white}
-.postStamp{border:3px double;border-radius:50%;padding:7px;transform:rotate(-15deg);color:var(--accent);opacity:.65;font:italic 15px Instrument}
 @media(max-width:550px){.byline{display:block}#made{display:block;font-size:clamp(19px,5.7vw,24px)}footer.wrap{gap:10px;flex-wrap:wrap}}
 @media(prefers-reduced-motion:no-preference){
  #postcard[open],#postcard[open] #postCopy,#postcard[open] .row{animation:noteIn .56s cubic-bezier(.18,.84,.24,1) both}
