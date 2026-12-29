@@ -16,8 +16,8 @@
 <link rel="stylesheet" href="members.css?v=stars1">
 <link rel="stylesheet" href="apply.css">
 <link rel="stylesheet" href="brain.css?v=orbit4">
-<link rel="stylesheet" href="details.css?v=notes1">
-<script src="app.mjs?v=notes1" type="module"></script>
+<link rel="stylesheet" href="details.css?v=afterhours1">
+<script src="app.mjs?v=afterhours1" type="module"></script>
 </head>
 <body class="home">
 <header id="top"><div class="wrap row">
@@ -92,12 +92,12 @@
 <div class="actions"><button id="previousMembers" class="soft" hidden>Previous</button><button id="nextMembers" class="soft" hidden>Next</button></div>
 </section>
 </main>
-<footer class="wrap row"><div class="byline">CareerPilot <button id="made">made with unemployment</button></div><button class="textbtn" id="privacy"><i data-icon="shield-check"></i>Privacy &amp; data</button></footer>
+<footer class="wrap row"><div class="byline">CareerPilot <button id="made" aria-haspopup="dialog">made with unemployment</button></div><button class="textbtn" id="privacy"><i data-icon="shield-check"></i>Privacy &amp; data</button></footer>
 <dialog id="postcard" aria-labelledby="postLead postPunch">
-<article><img id="postPhoto" alt=""><button id="postClose" aria-label="Close postcard">×</button>
+<article><div class="print"><img id="postPhoto" alt=""></div><button id="postClose" aria-label="Close postcard">×</button>
 <div id="postCopy" aria-live="polite"><small id="postNo"></small>
 <h2><span id="postLead"></span> <em id="postPunch"></em></h2><p id="postBody"></p></div>
-<div class="row"><span>by <em>MindFlayer.</em></span><button id="postNext" class="soft">Next note</button></div>
+<div class="row"><span>by <em>MindFlayer.</em></span><span class="postStamp" aria-hidden="true">CP</span></div>
 </article></dialog>
 <input type="file" id="file" accept=".pdf,.docx,.txt" hidden>
 <dialog id="editor" class="cpbox"><form method="dialog"><div class="row"><h2>Paste your résumé</h2><button class="iconbtn" aria-label="Close"><i data-icon="x"></i></button></div></form><textarea id="text" rows="8" maxlength="120000" aria-label="Résumé text" spellcheck="true" placeholder="Paste your résumé or list your skills…"></textarea><button class="primary" id="match">Find matches</button></dialog>

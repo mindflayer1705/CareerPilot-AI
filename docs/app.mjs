@@ -1,4 +1,4 @@
-import {dress,followPage} from './details.mjs?v=notes1'
+import {dress,followPage,milestone} from './details.mjs?v=afterhours1'
 import {createSecrets} from "./secrets.mjs?v=stars1"
 import {signature} from './reveal.mjs?v=portal2'
 import {experience} from './experience.mjs'
@@ -201,6 +201,7 @@ function reset(){
  type='';shown=12;for(const b of $('types').children)b.classList.toggle('selected',!b.dataset.type)
 }
 async function record(job,patch,reuse){
+ const before=tracker[job.url]?.status
  await change(()=>{
   const next={...tracker}
   if(!patch)delete next[job.url]
@@ -209,6 +210,7 @@ async function record(job,patch,reuse){
  })
  brain.event(patch?.status==='applied'?'applied':'saved',job.company+' · '+(patch?statuses[tracker[job.url].status]:'Removed'))
  if(page()==='tracker')drawTracker();else render()
+ if(patch?.status&&patch.status!==before)milestone(patch.status)
 }
 // Attach each burst to the current control so it follows scrolling and layout changes.
 function burst(button){
