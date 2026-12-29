@@ -102,7 +102,7 @@ export function signature(i){
 export function profileReveal(){
  const host=document.createElement('div')
  const root=host.attachShadow({mode:'open'})
- root.innerHTML=`<link rel="stylesheet" href="reveal.css?v=ink3"><dialog aria-label="Your profile"><div class="stage"><section id="profilePage">
+ root.innerHTML=`<link rel="stylesheet" href="reveal.css?v=club1"><dialog aria-label="Your profile"><div class="stage"><section id="profilePage">
 <div class="row"><h2>Your profile</h2><button class="repeat">↻ Replay</button></div>
 <section id="intro" hidden><div class="art"><div class="land"></div><div class="shade"></div><div class="stars"></div><div id="portrait"></div><svg id="scene" viewBox="0 0 600 500"></svg></div>
 <div id="copy"><div id="old">Welcome, <span id="wrong"></span></div><div id="alias"></div></div>
@@ -122,7 +122,14 @@ function prepare(i){
  $('#alias').setAttribute('aria-label',name)
  $('#alias').innerHTML=lettering(i,name)
  $('#portrait').innerHTML=i>=3?'<span></span>':''
- $('#after p').textContent=copy
+ const invitations=[
+  'A special invitation to the rooftop. Sweep the city for openings on extra boards.',
+  'We saved this seat just for you. Take a quiet look through extra listings.',
+  'A private frequency, just for you. Tune in to more employers.',
+  'A chart drawn just for you. Sail beyond the usual job boards.',
+  'A personal invitation to the summit. Compare the roles worth pursuing.'
+ ]
+ $('#after p').textContent=card.classList.contains('club')?invitations[i]:copy
  $('#scene').innerHTML=i===3?voyage:i===4?autumn:illustration(i)
  $('#scene').style.filter=''
  $('#alias').style.clipPath=''
@@ -220,7 +227,9 @@ function play(i,explicit=false){
 
  return {
   close(){card.close()},
-  show(i,label,next,explicit=false){
+  show(i,label,next,explicit=false,pro=false){
+   $('#profilePage h2').textContent=pro?'✦  Pro access granted':'Your profile'
+   card.classList.toggle('club',pro)
    $('#continue').textContent=label+' →'
    $('#continue').onclick=()=>{card.close();next?.()}
    if(!card.open)card.showModal()

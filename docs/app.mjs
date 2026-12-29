@@ -1,10 +1,11 @@
+import {extend,passes,skillsReport,countries,marketLabel,similarJobs} from './pro.mjs?v=club1'
 import {dress,followPage,milestone} from './details.mjs?v=afterhours1'
 import {createSecrets} from "./secrets.mjs?v=stars1"
-import {signature} from './reveal.mjs?v=portal2'
+import {signature} from './reveal.mjs?v=club1'
 import {experience} from './experience.mjs'
 import {explore} from './fields.mjs'
 let browseSeed=Math.floor(Math.random()*2**32)
-import {initAccounts} from './accounts.mjs?v=theme1'
+import {initAccounts} from './accounts.mjs?v=club1'
 import {openApplication} from './apply.mjs?v=smart1'
 import {createBrain} from './brain.mjs?v=orbit4'
 import {icons} from './icons.mjs'
@@ -75,7 +76,90 @@ async function landscape(index){
 }
 scenes.forEach((_,i)=>{const b=btn('',()=>landscape(i),i===0?'selected':'');b.setAttribute('aria-label','Landscape '+(i+1));$('dots').append(b)})
 $('prev').onclick=()=>landscape(slide-1);$('next').onclick=()=>landscape(slide+1)
+const picks=new Map()
+let pool=[],clubState='',extrasOnly=false,reportRows=[],clubId=null
+const pro=()=>accounts?.user?.pro===true
+const batch=()=>pro()?24:12
+function setupPro(){
+ const id=pro()?accounts.user.id:null
+ if(clubId===id)return
+ clubId=id;pool=[];reportRows=[];picks.clear();extrasOnly=false;clubState=''
+ $('market').replaceChildren()
+ $('pro').hidden=!id
+ shown=batch()
+ if(!id)return
+ const [name,,drawing]=passes[accounts.user.theme]
+ $('clubName').textContent=name
+ $('engraving').innerHTML='<svg viewBox="0 0 190 110">'+drawing+'</svg>'
+ const version=epoch
+ clubState='Checking additional employers…'
+ $('clubCount').textContent=clubState
+ json('./pro-catalog.json?v=1').then(data=>{
+  if(version!==epoch||clubId!==id)return
+  pool=data.jobs.filter(j=>Date.now()-Date.parse(j.lastChecked||data.asof)<21*86400000).flatMap(j=>listing(j)).map(j=>({...j,extraBoard:true}))
+  clubState=pool.length?'':'Extra listings need a refresh.'
+  render()
+ }).catch(()=>{if(version===epoch&&clubId===id){clubState='Extra boards unavailable. Try reloading.';render()}})
+}
+function updateComparison(){
+ $('compareJobs').textContent='Compare · '+picks.size+'/3'
+ $('compareJobs').disabled=picks.size<2
+}
+function comparisonButton(j){
+ const button=btn('',()=>{
+  if(!pro())return
+  if(picks.has(j.url))picks.delete(j.url)
+  else if(picks.size<3)picks.set(j.url,j)
+  else return message('Remove one comparison pick before adding another.')
+  sync();updateComparison()
+  if(picks.size===2)message('Compare your picks in the Pro panel.')
+ },'pair')
+ function sync(){
+  const on=picks.has(j.url)
+  button.setAttribute('aria-pressed',String(on))
+  button.textContent=on?'✓ Selected':'＋ Compare'
+ }
+ sync()
+ return button
+}
+$('compareJobs').onclick=()=>{
+ if(!pro()||picks.size<2)return
+ const items=[...picks.values()].map(j=>{
+  const box=node('section','','insight')
+  const known=j.skills.filter(x=>profile?.found.includes(x))
+  const more=j.skills.filter(x=>!known.includes(x))
+  box.append(node('strong',j.company+' · '+j.title),node('div',j.location+' · '+(j.months==null?'Experience unstated':j.months+' months minimum')))
+  if(known.length)box.append(node('div','On your résumé · '+known.map(label).join(', ')))
+  if(more.length)box.append(node('div','Check listing · '+more.slice(0,6).map(label).join(', ')))
+  box.append(link('View posting',j.url))
+  return box
+ })
+ const related=similarJobs([...picks.values()],reportRows)
+ if(related.length){
+  items.push(node('h3','Similar roles in your results'))
+  for(const {j,shared} of related){
+   const box=node('section','','insight')
+   box.append(link(j.title+' · '+j.company,j.url),node('div',j.location+' · Shared terms: '+shared.map(x=>x.replace('skill · ','')).slice(0,4).join(', ')))
+   items.push(box)
+  }
+ }
+ modal('Compare roles',...items,btn('Clear picks',()=>{picks.clear();$('modal').close();render()}))
+}
+$('brief').onclick=()=>{
+ if(!pro())return
+ const list=skillsReport(reportRows,profile?.found)
+ const rows=list.slice(0,8).map(({skill,count,known})=>node('div',label(skill)+' · '+count+' listing'+(count===1?'':'s')+(known?' · On your résumé':''),'insight'))
+ modal('Skill report',node('p','Skills mentioned across '+reportRows.length.toLocaleString()+' matching listings. Check each posting for requirements.'),...rows,
+ node('p',!rows.length?'Try a broader search for more skill data.':!profile?'Add your résumé to highlight the skills you already have.':'Use a real project to demonstrate a matching skill.'))
+}
+$('market').onchange=()=>{shown=batch();filterJobs()}
+$('onlyPro').onclick=()=>{
+ if(!pro())return
+ extrasOnly=!extrasOnly
+ shown=batch();filterJobs()
+}
 function updateBadge(){
+ setupPro()
  $('badge').textContent=Object.keys(tracker).length;$('badge').hidden=!Object.keys(tracker).length
  document.querySelector('.spec').textContent='PDF, DOCX or TXT · 10 MB · '+(accounts?.user?'Text saved to your account':'Saved in this tab')
  $('admin').hidden=!accounts?.isAdmin
@@ -111,7 +195,7 @@ function updateBadge(){
 }
 async function restore(){
  if(!accounts)return
- const id=++epoch;serial++;locked=true;profile=null;tracker={};answers={};all=false;tab=''
+ clubId=undefined;const id=++epoch;serial++;locked=true;profile=null;tracker={};answers={};all=false;tab=''
  for(const dialog of document.querySelectorAll('dialog[open]:not(.cp-account)'))dialog.close()
  for(const box of document.querySelectorAll('.word-help'))box.replaceChildren()
  for(const k of ['master','text','grad','work'])$(k).value=''
@@ -196,9 +280,11 @@ function showProfile(){
  $('tip').textContent=(profile.years===0?'Fresher focus · Entry-level jobs, internships and training first. Check unstated requirements.':profile.years!==''?'Matching up to '+profile.years+' years of experience.':'All experience levels.')+' Edit years below or save a preference in Résumé studio.'
 }
 function reset(){
+ $('market').value=''
+ extrasOnly=false
  $('order').value='rank'
  fields.forEach(k=>$(k).value='');for(const k of ['world','fresh','unsent'])$(k).checked=false
- type='';shown=12;for(const b of $('types').children)b.classList.toggle('selected',!b.dataset.type)
+ type='';shown=batch();for(const b of $('types').children)b.classList.toggle('selected',!b.dataset.type)
 }
 async function record(job,patch,reuse){
  const before=tracker[job.url]?.status
@@ -292,7 +378,7 @@ function filterSummary(){
   const clear=btn(text+'  ×',()=>{
    if(check)field.checked=false
    else field.value=''
-   shown=12;filterJobs();$('filters').focus()
+   shown=batch();filterJobs();$('filters').focus()
   },'filter-pill')
   clear.setAttribute('aria-label','Remove '+text)
   box.append(clear)
@@ -305,12 +391,37 @@ function render(){
  if(!engine)return
  const f=Object.fromEntries(fields.map(k=>[k,$(k).value]))
  f.world=$('world').checked;f.type=type
- const query=f.query=engine.interpret(jobs,f)
+ const source=pro()?extend(jobs,pool):jobs
+ const query=f.query=engine.interpret(source,f)
  const meaning=$('meaning')
  meaning.hidden=!f.search.trim()&&!f.city.trim()
  meaning.textContent=[query.description&&'Searching for '+query.description,...query.corrections].filter(Boolean).join('   ·   ')
- const visibleJobs=p=>engine.filter(jobs,p,f).filter(({j})=>(!$('fresh').checked||Date.parse(j.date)>=Date.now()-604800000)&&(!$('unsent').checked||!sent(tracker[j.url]?.status)))
+ const visibleJobs=p=>engine.filter(source,p,f).filter(({j})=>(!$('fresh').checked||Date.parse(j.date)>=Date.now()-604800000)&&(!$('unsent').checked||!sent(tracker[j.url]?.status)))
  let matches=visibleJobs(all?null:profile)
+ if(pro()){
+  const market=$('market')
+  market.hidden=!f.world
+  if(f.world){
+   const selected=market.value
+   const regionCodes=new Set()
+   for(const job of source)for(const code of countries(job))regionCodes.add(code)
+   const opts=[...regionCodes].sort().map(code=>new Option(marketLabel(code),code))
+   market.replaceChildren(new Option('All countries',''),...opts)
+   if(regionCodes.has(selected)){
+    market.value=selected
+    matches=matches.filter(({j})=>countries(j).has(selected))
+   }
+  }else market.value=''
+  const extra=matches.filter(row=>row.j.extraBoard)
+  $('clubCount').textContent=clubState||extra.length.toLocaleString()+' additional matches from '+new Set(extra.map(r=>r.j.board)).size+' extra employers · '+(market.value?marketLabel(market.value):f.world?'Worldwide':'India')
+  $('onlyPro').textContent=extrasOnly?'Show all matches':passes[accounts.user.theme][1]
+  $('onlyPro').title='Show only additional employers'
+  $('onlyPro').setAttribute('aria-pressed',String(extrasOnly))
+  $('onlyPro').disabled=!extrasOnly&&!extra.length
+  if(extrasOnly)matches=extra
+  reportRows=matches
+  updateComparison()
+ }
  const mixed=(!profile||all)&&!f.search.trim()&&!f.city.trim()&&f.years===''&&!type&&$('order').value==='rank'&&!$('fresh').checked&&!$('unsent').checked
  if(mixed)matches=explore(matches,browseSeed)
  $('shuffle').hidden=!mixed
@@ -323,19 +434,25 @@ function render(){
  $('count').textContent=matches.length.toLocaleString()+(f.world?' worldwide':' in India')
  $('results').replaceChildren(...matches.slice(0,shown).map(({j,shared,role,related})=>{
   const item=card(j,shared,role)
+  if(pro()){
+   if(j.extraBoard)item.querySelector('.tags').prepend(node('span','✦ Pro board','tag hit'))
+   item.querySelector('.jobfoot').before(comparisonButton(j))
+  }
   if(query.years!==''&&Number(query.years)===0&&!starter(j)&&j.months==null)item.querySelector('.tags').append(node('span','Verify eligibility','tag'))
   if(related)item.querySelector('.tags').append(node('span','Related role','tag hit'))
   return item
  }))
  if(!matches.length){
   const empty=node('div','','blank')
-  const other=profile&&!all?visibleJobs(null).length:0
+  const other=profile&&!all&&!extrasOnly&&!$('market').value?visibleJobs(null).length:0
   empty.append(node('p',other?'No résumé matches. More jobs fit your search and filters.':'No jobs match these filters. Try another role or city.'))
-  if(other)empty.append(btn('See '+other+' outside my résumé matches',()=>$('browse').click()))
+  if($('market').value)empty.append(btn('All countries',()=>{$('market').value='';filterJobs()}))
+  if(extrasOnly)empty.append(btn('Include standard boards',()=>$('onlyPro').click()))
+  else if(other)empty.append(btn('See '+other+' outside my résumé matches',()=>$('browse').click()))
   $('results').append(empty)
  }
  $('more').hidden=matches.length<=shown
- $('more').textContent='Show '+Math.min(12,Math.max(0,matches.length-shown))+' more · '+Math.min(shown,matches.length)+' of '+matches.length
+ $('more').textContent='Show '+Math.min(batch(),Math.max(0,matches.length-shown))+' more · '+Math.min(shown,matches.length)+' of '+matches.length
  const role=query.role||profile?.roles[0]||profile?.found[0]
  $('external').hidden=!role;$('links').replaceChildren()
  if(role){
@@ -347,15 +464,15 @@ function render(){
  }
  return matches.length
 }
-$('shuffle').onclick=()=>{browseSeed=Math.floor(Math.random()*2**32);shown=12;render();burst($('shuffle'))}
-$('order').onchange=()=>{shown=12;render()}
+$('shuffle').onclick=()=>{browseSeed=Math.floor(Math.random()*2**32);shown=batch();render();burst($('shuffle'))}
+$('order').onchange=()=>{shown=batch();render()}
 let filterTimer
-for(const k of [...fields,'world','fresh','unsent'])$(k).oninput=()=>{shown=12;clearTimeout(filterTimer);filterTimer=setTimeout(filterJobs,180)}
+for(const k of [...fields,'world','fresh','unsent'])$(k).oninput=()=>{shown=batch();clearTimeout(filterTimer);filterTimer=setTimeout(filterJobs,180)}
 $('filters').onclick=()=>{$('extra').hidden=!$('extra').hidden;$('filters').setAttribute('aria-expanded',String(!$('extra').hidden))}
-$('types').onclick=e=>{if(!e.target.matches('button'))return;type=e.target.dataset.type;shown=12;for(const b of $('types').children)b.classList.toggle('selected',b.dataset.type===type);filterJobs()}
+$('types').onclick=e=>{if(!e.target.matches('button'))return;type=e.target.dataset.type;shown=batch();for(const b of $('types').children)b.classList.toggle('selected',b.dataset.type===type);filterJobs()}
 $('reset').onclick=()=>{reset();filterJobs()}
-$('browse').onclick=()=>{all=!all;shown=12;filterJobs()}
-$('more').onclick=()=>{shown+=12;render()}
+$('browse').onclick=()=>{all=!all;shown=batch();filterJobs()}
+$('more').onclick=()=>{shown+=batch();render()}
 function download(name,text,mime='text/plain'){
  const url=URL.createObjectURL(new Blob([text],{type:mime})),a=node('a','');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),5000)
 }

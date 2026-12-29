@@ -120,3 +120,11 @@ To run locally without the dashboard, serve the directory with `python -m http.s
 Run all browser logic tests with `node --test tests/*.test.mjs`. Rebuild the extension download with `python tools/package_extension.py`.
 
 Fonts are Manrope and Instrument Serif. Icons use Lucide. Background photography comes from Unsplash ([1](https://images.unsplash.com/photo-1469474968028-56623f02e42e), [2](https://images.unsplash.com/photo-1500534314209-a25ddb2bd429), [3](https://images.unsplash.com/photo-1518837695005-2083093ee35b), [4](https://images.unsplash.com/photo-1519681393784-d120267933ba)). Browser dependency licenses including PDF.js, fflate and Supabase Auth are in `docs/vendor/`.
+
+### Pro invitations
+
+The hosted app gives the verified owner and accounts with private theme assignments the Pro interface. A display name alone can preview a theme but does not activate Pro. Use the existing private theme table from the Supabase setup. Never commit member addresses to the website. All listings are public and the Pro interface is a courtesy feature, not a paywall or an authorization boundary. Member data still requires database permissions.
+
+Open Find jobs to view combined matches, or use the themed button to isolate additional employers. The country picker appears after enabling Include overseas. It uses explicit location data, so ambiguous cities can be absent from country-specific results. Select two or three postings to compare them in the Pro panel. Picks are temporary. Skill report counts listings mentioning each skill and flags résumé overlap locally. It does not infer proficiency or promise eligibility.
+
+Run `python -m tools.pro_catalog` to update the additional index. The daily Pages workflow runs this independently after the regular refresh. If additional feeds fail, the app keeps the last successful index for up to 21 days. No résumé data goes to these feeds.

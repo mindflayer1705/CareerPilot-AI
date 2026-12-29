@@ -1,4 +1,4 @@
-import {profileReveal,themeFor} from './reveal.mjs?v=portal2'
+import {profileReveal,themeFor} from './reveal.mjs?v=club1'
 import { accountConfig } from './config.mjs?v=flow1'
 import {displayName,welcomeDialog} from './welcome.mjs?v=welcome1'
 
@@ -38,8 +38,8 @@ export async function initAccounts({onChange = () => {}} = {}) {
     if(theme<0){
       if(profile)open()
       else welcome.show(person.name,visits)
-    }else if(profile)reveal.show(theme,'Your account',open)
-    else reveal.show(theme,'Continue')
+    }else if(profile)reveal.show(theme,'Your account',open,false,person.pro)
+    else reveal.show(theme,'Continue',null,false,person.pro)
   }
   function profile(){
     if(user&&!recovery)return present(user,0,true)
@@ -140,7 +140,7 @@ export async function initAccounts({onChange = () => {}} = {}) {
     reveal.close()
     guestTheme=-1
     pendingWelcome=next||null
-    user = next ? {id, email:next.email ?? '',name:displayName(next),theme:themeFor(displayName(next),next.email||'member',next.app_metadata?.cp_theme)} : null
+    user = next ? {id, email:next.email ?? '',name:displayName(next),pro:['bat','cat','sketch','ronin'].includes(next.app_metadata?.cp_theme),theme:themeFor(displayName(next),next.email||'member',next.app_metadata?.cp_theme)} : null
     revision = null
     identity++
     isAdmin = false
@@ -160,7 +160,10 @@ export async function initAccounts({onChange = () => {}} = {}) {
       // An optional private assignment can override the Google display name.
       try{
         const theme=await request('rpc/careerpilot_my_theme',person.id,{method:'POST',body:'{}',signal:AbortSignal.timeout(4000)})
-        if(person===user&&theme)person.theme=themeFor(person.name,person.email,theme)
+        if(person===user&&['bat','cat','sketch','ronin'].includes(theme)){
+          person.theme=themeFor(person.name,person.email,theme)
+          person.pro=true
+        }
       }catch{/* Preserve name-based themes if the optional lookup is offline. */}
       return
     }
@@ -168,7 +171,7 @@ export async function initAccounts({onChange = () => {}} = {}) {
     for(let attempt=0;attempt<2;attempt++){
       try {
         const rows=await request('careerpilot_admins?select=user_id&user_id=eq.'+encodeURIComponent(person.id),person.id)
-        if(person===user)isAdmin=rows?.some(row=>row.user_id===person.id)===true
+        if(person===user){isAdmin=rows?.some(row=>row.user_id===person.id)===true;person.pro=isAdmin}
         return
       } catch {
         if(person!==user)return
@@ -218,7 +221,7 @@ export async function initAccounts({onChange = () => {}} = {}) {
       if(user && !recoveryLink && !recovery && !denied && user.theme>=0){
         try{
           const memory=user.theme===2?sessionStorage:localStorage
-          const seen='careerpilot.intro.'+(user.theme===2?'owner3':'v2')+'.'+user.id+'.'+user.theme
+          const seen='careerpilot.intro.'+(user.pro?'club1':user.theme===2?'owner3':'v2')+'.'+user.id+'.'+user.theme
           if(!memory.getItem(seen))pendingWelcome=data.session.user
           memory.setItem(seen,'1')
         }catch{}
@@ -361,7 +364,7 @@ export async function initAccounts({onChange = () => {}} = {}) {
     location.hash='dashboard'
   }
   function replayOwner(){
-    if(user?.theme===2)reveal.show(2,'Continue',null,true)
+    if(user?.theme===2)reveal.show(2,'Continue',null,true,user.pro)
   }
   async function members(offset=0){
     if(!user||!isAdmin)throw Error('Owner access required.')

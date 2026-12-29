@@ -17,7 +17,8 @@
 <link rel="stylesheet" href="apply.css">
 <link rel="stylesheet" href="brain.css?v=orbit4">
 <link rel="stylesheet" href="details.css?v=afterhours2">
-<script src="app.mjs?v=afterhours1" type="module"></script>
+<link rel="stylesheet" href="pro.css?v=club1">
+<script src="app.mjs?v=club1" type="module"></script>
 </head>
 <body class="home">
 <header id="top"><div class="wrap row">
@@ -54,6 +55,12 @@
 <button id="sigil" aria-label="Replay profile animation" title="Replay profile animation" hidden></button>
 </section>
 <section class="pane" id="profile" hidden><div class="row"><h2>Résumé matches</h2><button class="soft" id="clear">Clear résumé</button></div><div id="skills"></div><p id="tip"></p><a href="#resume" class="textbtn">Review profile</a></section>
+<section id="pro" hidden aria-label="CareerPilot Pro">
+<div class="pass"><small>✦ &nbsp; CAREERPILOT PRO</small><h2 id="clubName"></h2>
+<p id="clubCount" role="status"></p></div>
+<div id="engraving" aria-hidden="true"></div>
+<div class="protools"><select id="market" hidden aria-label="Filter by country"></select><button id="onlyPro" aria-pressed="false"></button><button id="brief">Skill report</button><button id="compareJobs" disabled>Compare · 0/3</button></div>
+</section>
 <section id="opps">
 <div class="row sectionTitle"><div class="titleline"><h2 id="heading">Explore jobs</h2><span id="count" aria-live="polite"></span></div>
 <div class="tools"><button id="shuffle" class="soft" hidden>Shuffle jobs</button><button id="browse" class="soft" hidden>Browse all</button><button class="textbtn" id="refresh"><i data-icon="refresh-cw"></i><span>Refresh jobs</span></button></div></div>

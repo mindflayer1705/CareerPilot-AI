@@ -118,3 +118,7 @@ h2{letter-spacing:-.04em}
 .sketch #crest{width:.94em;bottom:76%;rotate:-15deg;left:67%}
 .ronin #crest{width:2.15em;bottom:54%;rotate:-4deg}
 .ronin #alias{font-size:min(12cqh,14cqw);word-spacing:.05em}
+.club #profilePage h2{font-size:17px;letter-spacing:.02em;color:var(--tone);padding:6px 14px;border-radius:24px;border:1px solid #fff3;background:linear-gradient(110deg,#ffffff06,#ffffff1a,#ffffff04);background-size:240%}
+.club #profilePage .row{--tone:inherit}
+@media(prefers-reduced-motion:no-preference){.club h2{animation:invite 2.8s ease both}}
+@keyframes invite{from{background-position:100%}to{background-position:0}}

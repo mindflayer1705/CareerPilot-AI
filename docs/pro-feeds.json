@@ -1,0 +1,20 @@
+{
+  "g_dropbox": "https://boards-api.greenhouse.io/v1/boards/dropbox/jobs?content=true",
+  "g_falconx": "https://boards-api.greenhouse.io/v1/boards/falconx/jobs?content=true",
+  "g_generalassembly": "https://boards-api.greenhouse.io/v1/boards/generalassembly/jobs?content=true",
+  "g_grafanalabs": "https://boards-api.greenhouse.io/v1/boards/grafanalabs/jobs?content=true",
+  "g_greenhouse": "https://boards-api.greenhouse.io/v1/boards/greenhouse/jobs?content=true",
+  "g_intercom": "https://boards-api.greenhouse.io/v1/boards/intercom/jobs?content=true",
+  "g_newsweek": "https://boards-api.greenhouse.io/v1/boards/newsweek/jobs?content=true",
+  "g_onetrust": "https://boards-api.greenhouse.io/v1/boards/onetrust/jobs?content=true",
+  "g_paypay": "https://boards-api.greenhouse.io/v1/boards/paypay/jobs?content=true",
+  "g_reddit": "https://boards-api.greenhouse.io/v1/boards/reddit/jobs?content=true",
+  "g_thefork": "https://boards-api.greenhouse.io/v1/boards/thefork/jobs?content=true",
+  "g_tripadvisor": "https://boards-api.greenhouse.io/v1/boards/tripadvisor/jobs?content=true",
+  "g_workato": "https://boards-api.greenhouse.io/v1/boards/workato/jobs?content=true",
+  "l_coupa": "https://api.lever.co/v0/postings/coupa?mode=json",
+  "l_justwatch": "https://api.lever.co/v0/postings/justwatch?mode=json",
+  "s_EgisGroup": "https://api.smartrecruiters.com/v1/companies/EgisGroup/postings?country=in&limit=100",
+  "s_Endava": "https://api.smartrecruiters.com/v1/companies/Endava/postings?country=in&limit=100",
+  "s_Entain": "https://api.smartrecruiters.com/v1/companies/Entain/postings?country=in&limit=100"
+}

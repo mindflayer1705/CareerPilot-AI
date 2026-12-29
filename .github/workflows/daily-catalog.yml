@@ -26,12 +26,15 @@ jobs:
       - run: python -m pip install 'httpx>=0.28,<1' 'pycountry>=24.6.1,<27'
       - run: python -m unittest discover -s tests -p test_catalog_refresh.py
       - run: python -m tools.job_catalog
+      - name: Refresh additional employers independently
+        continue-on-error: true
+        run: python -m tools.pro_catalog
       - run: node --test tests/*.test.mjs
       - name: Keep the verified catalogue on main
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add docs/catalog.json
+          git add docs/catalog.json docs/pro-catalog.json
           git diff --cached --quiet || git commit -m 'Refresh public listings and eligibility signals'
           git push origin HEAD:main
           mkdir publish
