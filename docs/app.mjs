@@ -1,4 +1,4 @@
-import {extend,passes,skillsReport,countries,marketLabel,similarJobs} from './pro.mjs?v=club1'
+import {extend,passes,skillsReport,countries,marketLabel,similarJobs} from './pro.mjs?v=world2'
 import {dress,followPage,milestone} from './details.mjs?v=afterhours1'
 import {createSecrets} from "./secrets.mjs?v=stars1"
 import {signature} from './reveal.mjs?v=club1'
@@ -9,7 +9,8 @@ import {initAccounts} from './accounts.mjs?v=club1'
 import {openApplication} from './apply.mjs?v=smart1'
 import {createBrain} from './brain.mjs?v=orbit4'
 import {icons} from './icons.mjs'
-import {listing,matcher,intern,starter,trainee,isSenior} from './engine.mjs?v=flow2'
+import {publicLinks} from './geo.mjs'
+import {listing,matcher,partTime,intern,starter,trainee,isSenior} from './engine.mjs?v=world2'
 import {readResume} from './read.mjs'
 const $=id=>document.getElementById(id)
 const node=(tag,text,cls)=>{const el=document.createElement(tag);el.textContent=text;if(cls)el.className=cls;return el}
@@ -342,7 +343,7 @@ function card(j,shared=[],role='',tracking=false){
  save.setAttribute('aria-label',save.title+' · '+j.company);top.append(co,save)
  const city=node('p',j.location,'meta');city.prepend(icon('map-pin'))
  const tags=node('div','','tags'),exp=j.months==null?'Experience unstated':j.months===0?'0 years':(j.months%12?j.months+'+ months':j.months/12+'+ years')
- for(const t of new Set([exp,intern(j)?'Internship':starter(j)?'Entry level':j.level,j.training?'Training or mentoring':trainee(j)?'Trainee role':'',...(j.years||[]).map(y=>y+' batch')].filter(Boolean)))tags.append(node('span',t,'tag'))
+ for(const t of new Set([exp,partTime(j)?'Part-time':'',intern(j)?'Internship':starter(j)?'Entry level':j.level,j.training?'Training or mentoring':trainee(j)?'Trainee role':'',...(j.years||[]).map(y=>y+' batch')].filter(Boolean)))tags.append(node('span',t,'tag'))
  for(const t of shared.slice(0,5))tags.append(node('span',label(t),'tag hit'))
  if(role&&!shared.length)tags.append(node('span','Role match · '+role,'tag hit'))
  box.append(top,node('h3',j.title),city,tags)
@@ -393,14 +394,16 @@ function render(){
  f.world=$('world').checked;f.type=type
  const source=pro()?extend(jobs,pool):jobs
  const query=f.query=engine.interpret(source,f)
+ if(query.directed)$('market').value=''
+ const destination=query.city||($('market').value?marketLabel($('market').value).split(' ').slice(1).join(' '):'')
  const meaning=$('meaning')
  meaning.hidden=!f.search.trim()&&!f.city.trim()
- meaning.textContent=[query.description&&'Searching for '+query.description,...query.corrections].filter(Boolean).join('   ·   ')
+ meaning.textContent=[query.description&&'Searching for '+query.description,...query.corrections,query.directed&&!f.world&&'Your location overrides the India default'].filter(Boolean).join('   ·   ')
  const visibleJobs=p=>engine.filter(source,p,f).filter(({j})=>(!$('fresh').checked||Date.parse(j.date)>=Date.now()-604800000)&&(!$('unsent').checked||!sent(tracker[j.url]?.status)))
  let matches=visibleJobs(all?null:profile)
  if(pro()){
   const market=$('market')
-  market.hidden=!f.world
+  market.hidden=!f.world||query.directed
   if(f.world){
    const selected=market.value
    const regionCodes=new Set()
@@ -413,7 +416,7 @@ function render(){
    }
   }else market.value=''
   const extra=matches.filter(row=>row.j.extraBoard)
-  $('clubCount').textContent=clubState||extra.length.toLocaleString()+' additional matches from '+new Set(extra.map(r=>r.j.board)).size+' extra employers · '+(market.value?marketLabel(market.value):f.world?'Worldwide':'India')
+  $('clubCount').textContent=clubState||extra.length.toLocaleString()+' additional matches from '+new Set(extra.map(r=>r.j.board)).size+' extra employers · '+(market.value?marketLabel(market.value):query.city||(f.world?'Worldwide':'India'))
   $('onlyPro').textContent=extrasOnly?'Show all matches':passes[accounts.user.theme][1]
   $('onlyPro').title='Show only additional employers'
   $('onlyPro').setAttribute('aria-pressed',String(extrasOnly))
@@ -431,14 +434,14 @@ function render(){
  filterSummary()
  $('heading').textContent=profile&&!all&&query.years!==''&&Number(query.years)===0&&!type?'Fresher matches':query.explicitRole?'Search results':profile&&!all?'Your matches':'Explore jobs'
  $('browse').hidden=!profile;$('browse').textContent=all?'Show my matches':'Browse all'
- $('count').textContent=matches.length.toLocaleString()+(f.world?' worldwide':' in India')
+ $('count').textContent=matches.length.toLocaleString()+(destination?' · '+destination:f.world?' worldwide':' in India')
  $('results').replaceChildren(...matches.slice(0,shown).map(({j,shared,role,related})=>{
   const item=card(j,shared,role)
   if(pro()){
    if(j.extraBoard)item.querySelector('.tags').prepend(node('span','✦ Pro board','tag hit'))
    item.querySelector('.jobfoot').before(comparisonButton(j))
   }
-  if(query.years!==''&&Number(query.years)===0&&!starter(j)&&j.months==null)item.querySelector('.tags').append(node('span','Verify eligibility','tag'))
+  if(query.years!==''&&Number(query.years)===0&&j.months==null)item.querySelector('.tags').append(node('span','Verify eligibility','tag'))
   if(related)item.querySelector('.tags').append(node('span','Related role','tag hit'))
   return item
  }))
@@ -449,18 +452,49 @@ function render(){
   if($('market').value)empty.append(btn('All countries',()=>{$('market').value='';filterJobs()}))
   if(extrasOnly)empty.append(btn('Include standard boards',()=>$('onlyPro').click()))
   else if(other)empty.append(btn('See '+other+' outside my résumé matches',()=>$('browse').click()))
-  $('results').append(empty)
+  if(!destination||other||extrasOnly||$('market').value)$('results').append(empty)
  }
  $('more').hidden=matches.length<=shown
  $('more').textContent='Show '+Math.min(batch(),Math.max(0,matches.length-shown))+' more · '+Math.min(shown,matches.length)+' of '+matches.length
- const role=query.role||profile?.roles[0]||profile?.found[0]
- $('external').hidden=!role;$('links').replaceChildren()
- if(role){
-  const q=encodeURIComponent(role+(Number(query.years)===0&&query.years!==''&&!query.flags.has('fresher')?' fresher':'')),l=encodeURIComponent(query.city||(!f.world?'India':''))
+ const role=query.role||(!query.partTime&&!type&&(profile?.roles[0]||profile?.found[0]))||''
+ const zero=query.years!==''&&Number(query.years)===0
+ const focus=type==='intern'?'internship':type==='train'?'trainee':type==='zero'||type==='starter'?'entry level':''
+ const phrase=[role,focus].filter(Boolean).join(' ')
+ const code=query.country||$('market').value||(!f.world&&!query.directed?'IN':'')
+ $('external').hidden=!phrase&&!destination&&!query.partTime
+ $('links').replaceChildren()
+ if(!$('external').hidden){
+  const q=encodeURIComponent(phrase)
   if(/\b(art|artist|illustrator|design|designer|animation|animator)\b/i.test(role)){
    $('links').append(link('Behance','https://www.behance.net/joblist?search='+q,'soft'),link('ArtStation','https://www.artstation.com/jobs?query='+q,'soft'))
   }
-  $('links').append(link('LinkedIn','https://www.linkedin.com/jobs/search/?keywords='+q+'&location='+l,'soft'),link('Indeed','https://in.indeed.com/jobs?q='+q+'&l='+l,'soft'),link('Naukri','https://www.naukri.com/'+encodeURIComponent(role.toLowerCase().replace(/\s+/g,'-'))+'-jobs','soft'))
+  for(const [name,url] of publicLinks(phrase,destination||(!f.world?'India':''),code,zero,query.partTime))$('links').append(link(name,url,'soft'))
+ }
+ const nearby=$('nearby')
+ nearby.replaceChildren()
+ nearby.hidden=true
+ if(destination&&matches.length<6&&!extrasOnly){
+  const text=!matches.length?'No exact matches in the current listings.':matches.every(r=>r.related)?'Related roles only. No exact match for these filters.':'Few matches in this location.'
+  const picks=node('div','','actions')
+  picks.style.flexWrap='wrap'
+  const options=[['Part-time','part'],['Internships','intern'],['Entry level','starter']]
+  if(/cloud|devops|aws|azure/i.test(role))options.unshift(['IT & software internships','intern','software or IT or infrastructure or devops'])
+  const places={...f,city:f.city||query.city,years:query.years,query:null,world:f.world||query.directed}
+  for(const [title,kind,term=''] of options){
+   if(!term&&!role&&type===kind)continue
+   const count=engine.filter(source,null,{...places,type:kind,search:term}).filter(({j})=>(!$('market').value||countries(j).has($('market').value))&&(!$('fresh').checked||Date.parse(j.date)>=Date.now()-604800000)&&(!$('unsent').checked||!sent(tracker[j.url]?.status))).length
+   if(!count)continue
+   picks.append(btn(title+' · '+count,()=>{
+    $('city').value=f.city||query.city
+    $('search').value=term
+    $('years').value=query.years
+    $('types').querySelector('[data-type="'+kind+'"]').click()
+   }))
+  }
+  nearby.hidden=false
+  nearby.append(node('strong',text))
+  if(picks.childElementCount)nearby.append(node('p','Other searches in '+destination+' with the same experience limit. These replace the role and job type.'),picks)
+  nearby.append(btn('Check other job boards',()=>$('external').scrollIntoView({block:'center'}),'textbtn'))
  }
  return matches.length
 }
@@ -616,6 +650,18 @@ const ready=Promise.all(['rules','feeds','catalog','spotlight'].map(n=>json('./'
  render()
  if(age>=1)refresh(age>=21)
 }).catch(()=>{$('sync').textContent='Could not load the catalogue. Check your connection and reload.'})
+Promise.all([ready,session]).then(()=>{
+ const params=new URLSearchParams(location.search)
+ if(!engine||page()!=='jobs'||!params.has('where'))return
+ $('city').value=params.get('where').slice(0,120)
+ $('search').value=(params.get('role')||'').slice(0,220)
+ const years=params.get('years')
+ if(years!==null&&/^\d{1,2}(?:\.5)?$/.test(years)&&Number(years)<=60)$('years').value=years
+ const filter=[...$('types').children].find(b=>b.dataset.type===params.get('type'))
+ if(filter)filter.click()
+ else filterJobs()
+ $('opps').scrollIntoView({block:'start'})
+})
 async function refresh(full=true){
  if(refreshing||!engine)return
  refreshing=true;$('refresh').disabled=$('run').disabled=true;brain.event('search','Checking public job boards.')

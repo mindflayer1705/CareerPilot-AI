@@ -20,18 +20,7 @@ export const passes=[
  ['The quiet summit','Part the mist',`<circle class="sunrise" cx="115" cy="42" r="27" fill="currentColor"/><path fill="#161518" d="M10 96L64 40L93 69L123 54L175 95"/><path d="M47 58L61 51L65 59L72 50M14 80H100M91 88H179M125 73H171"/>`]
 ]
 
-import {codes} from './markets.mjs'
-const countryCache=new WeakMap()
-export function countries(job){
- if(countryCache.has(job))return countryCache.get(job)
- const found=new Set(job.india?['IN']:[])
- for(const part of job.location.toLowerCase().split(/[,;:/|()·]|\s+[-–—]\s+/)){
-  const name=part.replace(/\b(remote|hybrid|onsite)\b/g,'').trim()
-  if(Object.hasOwn(codes,name))found.add(codes[name])
- }
- countryCache.set(job,found)
- return found
-}
+export {markets as countries} from './geo.mjs'
 const regions=Intl.DisplayNames&&new Intl.DisplayNames(['en'],{type:'region'})
 export function marketLabel(code){
  const flag=String.fromCodePoint(...Array.from(code,c=>127397+c.charCodeAt(0)))

@@ -35,7 +35,7 @@ def records(board,data):
         for x in data['content']:
             if x['location'].get('country')!='in':continue
             yield dict(board=board,title=x['name'],company=x['company']['name'],location=(x['location'].get('city') or 'India')+', India',
-                       url='https://jobs.smartrecruiters.com/'+name+'/'+x['id'],date=x['releasedDate'][:10],level=x.get('experienceLevel',{}).get('label',''),skills=[],india=True)
+                       url='https://jobs.smartrecruiters.com/'+name+'/'+x['id'],date=x['releasedDate'][:10],level=x.get('experienceLevel',{}).get('label',''),employment=(x.get('typeOfEmployment') or {}).get('label',''),skills=[],india=True)
         return
     for x in (data if provider=='l' else data['jobs']):
         if provider=='l':
@@ -62,7 +62,7 @@ def records(board,data):
         training=fit.training_path(title,'',body)
         company={'razorpaysoftwareprivatelimited':'Razorpay','sentinellabs':'SentinelOne','fampay':'Fam','cred':'CRED','ion':'ION','inmobi':'InMobi','g2':'G2','mongodb':'MongoDB','towerresearchcapital':'Tower Research Capital'}.get(name,name.capitalize())
         yield dict(board=board,title=title,company=company,location=loc,url=url,date=date[:10],india=india,
-                   skills=sorted(d.skills_in(title+' '+body)),months=m,training=training['training'],years=sorted(fit.graduation_years(body)))
+                   employment=((x.get('categories') or {}).get('commitment') or x.get('employmentType') or ''),skills=sorted(d.skills_in(title+' '+body)),months=m,training=training['training'],years=sorted(fit.graduation_years(body)))
 def merge(batches, previous, now):
     failed = {board for board, rows in batches.items() if rows is None}
     fresh = {j['url']: j for rows in batches.values() if rows for j in rows}
@@ -82,7 +82,10 @@ if __name__=='__main__':
     previous = json.loads((root/'catalog.json').read_text(encoding='utf-8'))
     with ThreadPoolExecutor(5) as pool:
         batches = dict(zip(feeds, pool.map(fetch, feeds)))
+    from .world_catalog import extend
+    previous['jobs'] = [j for j in previous['jobs'] if not j['board'].startswith('world_')]
     data = merge(batches, previous, datetime.now(timezone.utc))
+    extend(data)
     jobs = data['jobs']
     rules=dict(skills=d.ROLE_SKILLS,aliases=d.SKILL_ALIASES,titles=d.ROLE_ALIASES,cities=fit.INDIA_LOCATIONS)
     for file,content in [('catalog',data),('rules',rules)]:

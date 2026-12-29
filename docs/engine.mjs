@@ -1,13 +1,14 @@
 import {experience} from './experience.mjs'
 import {fieldSkills} from './fields.mjs'
 const escapeRE=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')
-import {language,locationKey} from './language.mjs?v=flow1'
+import {language,locationKey} from './language.mjs?v=world2'
 const early=/\b(intern(ship)?|trainee|apprentice(ship)?|entry.level|junior|jr|early career|freshers?|new grad|graduate|campus|202[6-9] leadership)\b/i
 const senior=/\b(staff (?:engineer|scientist|designer)|principal|sr|senior|director|lead|vp|manager|head|ii|iii|iv|architect|executive director|experienced|mid.level)\b/i
 export const isSenior=j=>senior.test(j.title)||/mid.senior|director|executive|experienced/i.test(j.level||'')
-export const intern=j=>/\bintern(ship)?\b/i.test(j.title+' '+(j.level||''))
+export const partTime=j=>/\bpart[ -]?time\b/i.test([j.employment,j.level,j.title].join(' '))
+export const intern=j=>/\bintern(ship)?\b/i.test(j.title+' '+(j.level||'')+' '+(j.employment||''))
 export const trainee=j=>j.training||/\b(trainee|apprentice(ship)?)\b/i.test(j.title)
-export const starter=j=>!isSenior(j)&&!j.months&&(j.months===0||/^entry$/i.test(j.level||"")||early.test(j.title+' '+(j.level||'')))
+export const starter=j=>!isSenior(j)&&!j.months&&(j.months===0||/^entry$/i.test(j.level||"")||early.test(j.title+' '+(j.level||''))||intern(j))
 // Some feeds put the minimum only in the title. Do not mistake a contract duration for experience.
 export function listing(j,now=Date.now()){
  const title=j.title.replaceAll('_',' ')
@@ -60,7 +61,8 @@ export function matcher(rules){
   const fresher=years!==''&&Number(years)===0
   const rows=[]
   for(const j of jobs){
-   if(!f.world&&!j.india)continue
+   if(!f.world&&!query.directed&&!j.india)continue
+   if(query.partTime&&!partTime(j))continue
    if(years!==''&&(j.months>Number(years)*12||Number(years)===0&&isSenior(j)))continue
    if(flags.size&&!(flags.has('fresher')&&starter(j)||flags.has('intern')&&intern(j)||flags.has('train')&&trainee(j)))continue
    const relevance=query.match(j)
@@ -68,12 +70,14 @@ export function matcher(rules){
    if(p?.year&&j.years?.length&&!j.years.includes(p.year))continue
    if(f.type==='zero'&&(j.months!==0||isSenior(j))||f.type==='starter'&&!starter(j)||f.type==='intern'&&!intern(j)||f.type==='train'&&!trainee(j)||f.type==='unknown'&&j.months!=null)continue
    const result=p?score(j,p):{points:0,shared:[]}
-   if(p&&!result.points&&!query.explicitRole)continue
+   if(p&&!result.points&&!query.explicitRole&&!query.partTime&&!flags.size&&!f.type)continue
    rows.push({j,...result,related:relevance===10||relevance===15,rank:relevance*10+result.points+(starter(j)&&(p?.years===0||!p)?12:0)+(j.months===0?2:0)})
   }
   // Keep unsupported experience requirements behind confirmed beginner roles.
+  const cutoff=new Date(Date.now()-365*86400000).toISOString().slice(0,10)
+  const old=j=>j.date&&j.date<cutoff?1:0
   const tier=j=>starter(j)?2:(!isSenior(j)&&trainee(j)&&!j.months?1:0)
-  return rows.sort((a,b)=>(fresher?tier(b.j)-tier(a.j):0)||b.rank-a.rank||(b.j.date||'').localeCompare(a.j.date||''))
+  return rows.sort((a,b)=>(fresher?tier(b.j)-tier(a.j):0)||old(a.j)-old(b.j)||b.rank-a.rank||(b.j.date||'').localeCompare(a.j.date||''))
  }
  function normalize(board,data){
   const source=board[0],name=board.slice(2)
@@ -92,7 +96,7 @@ export function matcher(rules){
    const exp=[...body.matchAll(/\b(\d{1,2})\+?\s*(?:[-–]\s*\d+)?\s*(?:years?|yrs?)\s+(?:of\s+)?(?:professional |relevant |work )?experience/gi)].map(m=>Number(m[1])*12)
    const months=exp.length?Math.max(...exp):/\b(no (?:prior )?experience required|freshers? welcome)\b/i.test(body)?0:null
    const date=x.releasedDate||x.first_published||x.publishedAt||x.createdAt
-   return [{board,title,location,url,company:x.company?.name||name[0].toUpperCase()+name.slice(1),india:smart||india.test(location)||india.test(locationKey(location)),date:date?new Date(date).toISOString().slice(0,10):'',skills:detect(title+' '+body),months,level:x.experienceLevel?.label,training:/structured training|training provided|on.the.job training/i.test(body)}]
+   return [{board,title,location,url,employment:x.typeOfEmployment?.label||x.categories?.commitment||x.employmentType||'',company:x.company?.name||name[0].toUpperCase()+name.slice(1),india:smart||india.test(location)||india.test(locationKey(location)),date:date?new Date(date).toISOString().slice(0,10):'',skills:detect(title+' '+body),months,level:x.experienceLevel?.label,training:/structured training|training provided|on.the.job training/i.test(body)}]
   })
  }
  return {analyze,filter,normalize,...reader}

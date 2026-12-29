@@ -28,6 +28,10 @@ jobs:
         with:
           enablement: true
       - run: mkdir publish && cp -r docs index.html publish/
+      - name: Test job matching
+        run: node --test tests/*.test.mjs
+      - name: Index public international employer boards
+        run: python3 -m tools.world_catalog
       - name: Upload site
         uses: actions/upload-pages-artifact@v3
         with:

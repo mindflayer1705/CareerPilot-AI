@@ -1,3 +1,4 @@
+import {nation,region,markets,countryWords} from './geo.mjs'
 import {fields,fieldTerms} from './fields.mjs'
 // Local search interpretation. Never write corrections into a person's documents.
 const groups = [
@@ -17,6 +18,7 @@ for(const group of groups){
 }
 const clean=s=>String(s||'').normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase()
  .replace(/\bwork (?:from home|remotely)\b/g,'remote').replace(/\bon[- ]site\b/g,'onsite')
+ .replace(/\b(?:kl|kualalumpur)\b/g,'kuala lumpur')
  .replace(/\bnew york(?: city)?\b/g,'nyc').replace(/\bsan francisco\b/g,'sanfrancisco')
  .replace(/[^\p{L}\p{N}+#]+/gu,' ').trim()
 const tokens=s=>clean(s).split(' ').filter(Boolean)
@@ -66,7 +68,7 @@ const noise=new Set(tokens('i am im a an the me my for want need please find sho
 const mapPlace=w=>cities.get(w)||w
 const titleCase=s=>s.replace(/\b\w/g,c=>c.toUpperCase()).replace(/Nyc/g,'New York').replace(/Sanfrancisco/g,'San Francisco')
 export function language(rules){
- const places=new Set([...cities.keys(),...rules.cities.flatMap(tokens),'india'])
+ const places=new Set([...cities.keys(),...countryWords,...rules.cities.flatMap(tokens),'india'])
  const aliases=new Map(Object.entries({...rules.aliases,...common}).map(([a,b])=>[clean(a),clean(b)]))
  const rx=new RegExp('(?<![a-z0-9+#])(?:'+[...aliases.keys()].sort((a,b)=>b.length-a.length).map(literal).join('|')+')(?![a-z0-9+#])','g')
  function canonical(s){
@@ -112,25 +114,35 @@ export function language(rules){
    if(name!==w)corrections.add(titleCase(w)+' → '+titleCase(name))
    return name
   }
-  const cityGroups=value=>value.slice(0,120).replace(/\bnew delhi\b/gi,'delhi').split(/[,;|/]|\b(?:or|and)\b/i).map(part=>tokens(part).filter(w=>!noise.has(w)).map(w=>addPlace(fix(w,places))).join(' ')).filter(Boolean)
+  const cityGroups=value=>{
+   value=value.trim().slice(0,120)
+   if(nation(value))return [clean(value)]
+   const parts=value.split(',').map(s=>s.trim())
+   if(parts.length===2&&nation(parts[1])&&!nation(parts[0]))value=parts[0]
+   return value.replace(/\bnew delhi\b/gi,'delhi').split(/[,;|/]|\b(?:or|and)\b/i).map(part=>region(part)?locationKey(part):tokens(part).filter(w=>!noise.has(w)).map(w=>addPlace(fix(w,places))).join(' ')).filter(Boolean)
+  }
   const explicit=cityGroups(f.city)
   let query=f.search.trim().slice(0,220)
    .replace(/\b(?:i['’]m|i would like|can you|could you|i have|i know|experience with|positions for|opportunities for)\b/gi,' ')
    .replace(/\bai\s*\/\s*ml\b/gi,'ai or ml')
    .replace(/\b(?:work from home|work remotely)\b/gi,'remote')
    .replace(/\bnew delhi\b/gi,'delhi')
+  query=query.replace(/\bzero\s+(?:years?|yrs?)\b/gi,'0 years').replace(/\bwith\s+(?=\d+\s*(?:years?|yrs?)\b)/gi,'')
+  const partTime=/\bpart[ -]?time\b/i.test(query)||f.type==='part'
+  query=query.replace(/\bpart[ -]?time\b/gi,' ')
+  const exp=query.match(/\b(\d{1,2}(?:\.\d+)?)\s*(?:years?|yrs?)\b(?: of)?(?: experience)?/i)
+  if(exp)query=query.replace(exp[0],' ')
   const suffix=query.match(/\s+(?:in|near|around|based in)\s+(.+)$/i)
   if(suffix){
    const place=suffix[1].replace(/\b(?:jobs?|roles?|openings?|please)\b/gi,'').trim()
-   if(place&&tokens(place).every(w=>places.has(w)||['or','and','new'].includes(w)||places.has(closest(w,places)))){
+   if(place&&(region(place)||tokens(place).every(w=>places.has(w)||['or','and','new'].includes(w)||places.has(closest(w,places))))){
     locations.push(...cityGroups(place))
     query=query.slice(0,suffix.index)
    }
   }
-  const exp=query.match(/\b(\d{1,2}(?:\.\d+)?)\s*(?:years?|yrs?)\b(?: of)?(?: experience)?/i)
-  if(exp)query=query.replace(exp[0],' ')
   const years=exp?Number(exp[1]):f.years
   query=query.replace(/\b(?:entry[- ]level|new grad(?:uate)?|no experience)\b/gi,' fresher ')
+  if(nation(query)){locations.push(clean(query));query=''}
   const alternatives=[]
   for(const part of query.split(/[,;|]|\bor\b/i)){
    const kept=[]
@@ -139,7 +151,7 @@ export function language(rules){
     const singular=raw.endsWith('s')&&fieldTerms.includes(raw.slice(0,-1))?raw.slice(0,-1):raw
     const word=places.has(singular)||terms.has(singular)?singular:fix(singular,terms)
     if(common[word]&&['enginer','enginner','lerning'].includes(word))corrections.add(raw+' → '+common[word])
-    if(cities.has(word)||rules.cities.includes(word)||word==='india'){
+    if(cities.has(word)||rules.cities.includes(word)||word==='india'||(word.length>3&&nation(word))){
      locations.push(addPlace(word));continue
     }
     const flag=({fresher:'fresher',freshers:'fresher',intern:'intern',internship:'intern',internships:'intern',trainee:'train',training:'train'})[word]
@@ -153,10 +165,17 @@ export function language(rules){
   const city=explicit.length?explicit:inline
   const role=alternatives.join(' or ')
   const intent=[...flags].map(x=>({intern:'internship',train:'trainee',fresher:'fresher'})[x]).join(' or ')
-  const description=[role,intent,city.map(titleCase).join(' or '),exp&&years+' years'].filter(Boolean).join(' · ')
+  const country=city.length===1?region(city[0]):undefined
+  const qualified=f.city.split(',').length===2&&!nation(f.city.split(',')[0])?nation(f.city.split(',')[1]):null
+  const directed=city.some(c=>!['remote','hybrid','onsite'].includes(c)&&region(c)!=='IN')
+  const description=[role,partTime&&'Part-time',intent,city.map(titleCase).join(' or '),exp&&years+' years'].filter(Boolean).join(' · ')
   function match(j){
    const {title,location,text,company}=cache.get(j)
-   if(city.length&&!city.some(c=>(' '+location+' ').includes(' '+c+' ')||c==='india'&&j.india||c.length>=3&&!places.has(c)&&location.split(' ').some(w=>w.startsWith(c))))return -1
+   if(qualified&&!markets(j).has(qualified))return -1
+   if(city.length&&!city.some(c=>{
+    const code=nation(c)
+    return code?markets(j).has(code):(' '+location+' ').includes(' '+c+' ')
+   }))return -1
    if(!role)return 0
    let best=-1
    for(const q of alternatives){
@@ -185,7 +204,7 @@ export function language(rules){
    }
    return best
   }
-  return {match,years,flags,description,explicitRole:!!role,role:[role,intent].filter(Boolean).join(' '),city:city.map(titleCase).join(' or '),corrections:[...corrections]}
+  return {match,years,flags,description,partTime,directed,country:qualified||country,explicitRole:!!role,role:[role,intent].filter(Boolean).join(' '),city:city.map(titleCase).join(' or '),corrections:[...corrections]}
  }
  function suggestions(text){
   const result=new Map()

@@ -18,7 +18,7 @@
 <link rel="stylesheet" href="brain.css?v=orbit4">
 <link rel="stylesheet" href="details.css?v=afterhours2">
 <link rel="stylesheet" href="pro.css?v=club1">
-<script src="app.mjs?v=club1" type="module"></script>
+<script src="app.mjs?v=world2" type="module"></script>
 </head>
 <body class="home">
 <header id="top"><div class="wrap row">
@@ -66,15 +66,16 @@
 <div class="tools"><button id="shuffle" class="soft" hidden>Shuffle jobs</button><button id="browse" class="soft" hidden>Browse all</button><button class="textbtn" id="refresh"><i data-icon="refresh-cw"></i><span>Refresh jobs</span></button></div></div>
 <div class="searchbar">
 <label><i data-icon="search"></i><input type="search" id="search" aria-label="Role, skill or company" maxlength="220" placeholder="Try artist, finance or chef in Mumbai"></label>
-<label><i data-icon="map-pin"></i><input type="search" id="city" aria-label="Location" maxlength="120" placeholder="City or remote"></label>
+<label><i data-icon="map-pin"></i><input type="search" id="city" aria-label="Location" maxlength="120" placeholder="City, country or remote"></label>
 <label><i data-icon="briefcase-business"></i><input id="years" aria-label="Experience in years" type="number" min="0" max="60" step="0.5" placeholder="Years of experience"></label>
 <button class="soft" id="filters" aria-expanded="false"><i data-icon="sliders-horizontal"></i>Filters</button>
 </div>
 <div id="extra" hidden class="subfilters"><label><input id="world" type="checkbox"> Include overseas</label><label><input id="fresh" type="checkbox"> Posted in the last 7 days</label><label><input id="unsent" type="checkbox"> Hide applications sent</label><button class="textbtn" id="reset">Reset filters</button></div>
-<div class="tabs" id="types"><button data-type="" class="selected">All jobs</button><button data-type="zero">Freshers</button><button data-type="starter">Entry level</button><button data-type="intern">Internships</button><button data-type="train">Training & trainees</button><button data-type="unknown">Experience unstated</button></div>
+<div class="tabs" id="types"><button data-type="" class="selected">All jobs</button><button data-type="part">Part-time</button><button data-type="zero">Freshers</button><button data-type="starter">Entry level</button><button data-type="intern">Internships</button><button data-type="train">Training & trainees</button><button data-type="unknown">Experience unstated</button></div>
 <div class="filter-summary" id="summary" hidden></div>
 <p id="meaning" role="status" hidden></p><div class="job-tools"><div><p id="sync" role="status">Checking listings…</p><a href="#agent" id="watch">View live activity ↗</a></div>
 <label>Sort by <select id="order"><option value="rank">Best match</option><option value="recent">Newest first</option><option value="experience">Least experience</option></select></label></div>
+<p id="worldInfo" role="status"></p><section id="nearby" class="pane" style="margin:12px 0 20px" hidden></section>
 <div id="results"></div>
 <button class="soft" id="more" hidden>Show more jobs</button>
 <section id="external" class="pane" hidden><h3>Look beyond these listings</h3><p>Opening a job board shares the search role and location with that service.</p><div id="links" class="actions"></div></section>

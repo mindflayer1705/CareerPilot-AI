@@ -22,7 +22,7 @@ test('Country, experience, internships and seniority are respected',()=>{
  assert.deepEqual(find('fresher cloud engineer in bangalore'),[jobs[0],jobs[1]])
  assert.deepEqual(find('cloud enginer in bengaluru with 0 years experience'),[jobs[0],jobs[1]])
  assert.deepEqual(find('cloud internships near Gurugram'),[jobs[4]])
- assert.equal(find('cloud engineer in London').length,0)
+ assert.deepEqual(find('cloud engineer in London'),[jobs[5]])
  assert.deepEqual(find('cloud engineer in London','',{world:true}),[jobs[5]])
  assert.deepEqual(find('cloud engineer','blr or gurgaon',{years:0,type:'intern'}),[jobs[4]])
 })
