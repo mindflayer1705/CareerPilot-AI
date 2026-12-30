@@ -1,10 +1,11 @@
-const profiles=[
- ['bat','Bruce Wayne','nth.iche','Nitheesh','The night is yours. Let’s find a role worth staying up for.'],
- ['cat','Karishuu','K.','Karishma','Take it slow. The right role is worth a second look.'],
- ['red','Dhaneshvar','MindFlayer.','MindFlayer.','Welcome back. Your next opportunity is waiting.'],
- ['sketch','Derin','Dihrin','Derin','Welcome aboard, Dihrin. A new voyage starts with a single line. What will you draw today?'],
- ['ronin','Tarun','Zam Solos','Tarun','Welcome back, Zam Solos. Take a breath, pick your next challenge and make your move.']
-]
+const themes=['bat','cat','red','sketch','ronin']
+const escapeText=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+// Animation assets are public; the signed-in account supplies its own private copy.
+export function themeFor(presentation){
+ if(!presentation||typeof presentation!=='object')return -1
+ const i=themes.indexOf(presentation.theme)
+ return i>=0&&['alias','old_name','copy'].every(k=>typeof presentation[k]==='string'&&presentation[k].trim()&&presentation[k].length<=240)?i:-1
+}
 const bat=`<path d="M1 6Q17 6 24 18Q30 14 40 22L39 12L46 17Q50 15 54 17L61 12L60 22Q71 14 76 18Q85 5 99 6Q87 14 88 30Q75 25 73 39Q62 32 57 42L50 52L43 42Q38 32 27 39Q25 25 12 30Q13 14 1 6"/>`
 const vamp=`<path d="M9 63Q31 34 9 18L39 28L38 11L49 4L62 10L61 29L91 18Q68 32 93 63L60 48L50 59L40 48Z"/><path fill="#e1ddfc" d="M41 16L50 23L59 16L57 30L50 36L43 30M45 38L50 49L55 38"/><path stroke="#e73961" stroke-width="3" d="M42 23l5 2m6 0l5-2"/>`
 const sitting=`<path d="M28 35L26 9L42 21Q50 18 56 21L72 8L70 36Q68 44 61 47Q80 84 66 91L33 91Q20 68 38 47Q30 43 28 35"/><path fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" d="M59 87Q91 95 88 67T98 43"/>`
@@ -36,12 +37,13 @@ const blade=`
 <path fill="#ed6340" d="M13 47C5 64 28 57 39 72C32 55 16 61 13 47M14 48Q10 63 4 65Q17 64 14 48"/>
 <path fill="#ffe9b5" d="M182 3L185 17L195 20L185 22L182 36L179 22L169 20L179 17Z"/>`
 function lettering(i,name){
- if(i<2)return name+(i===0?svg(bat,'0 0 100 60'):svg(sitting))
+ if(i<2)return escapeText(name)+(i===0?svg(bat,'0 0 100 60'):svg(sitting))
  if(i>=3){
-  const anchor=i===3?0:name.indexOf('S')
-  return name.slice(0,anchor)+'<span class="perch">'+name[anchor]+'<span id="crest" aria-hidden="true">'+(i===3?svg(hat,'0 0 110 60'):svg(blade,'0 0 240 76'))+'</span></span>'+name.slice(anchor+1)
+  const anchor=i===3?0:Math.max(0,name.indexOf('S'))
+  return escapeText(name.slice(0,anchor))+'<span class="perch">'+escapeText(name[anchor])+'<span id="crest" aria-hidden="true">'+(i===3?svg(hat,'0 0 110 60'):svg(blade,'0 0 240 76'))+'</span></span>'+escapeText(name.slice(anchor+1))
  }
- return 'Mind<span class="perch">Flayer<span id="crest" aria-hidden="true">'+svg(creature,'0 50 600 375')+'</span></span>.'
+ const pivot=Math.min(4,name.length-1), suffix=name.endsWith('.')?'.':''
+ return escapeText(name.slice(0,pivot))+'<span class="perch">'+escapeText(name.slice(pivot,suffix?-1:undefined))+'<span id="crest" aria-hidden="true">'+svg(creature,'0 50 600 375')+'</span></span>'+suffix
 }
 const svg=(body,view='0 0 100 100')=>'<svg aria-hidden="true" viewBox="'+view+'">'+body+'</svg>'
 const wing=`<path d="M300 258Q254 187 196 198Q133 121 5 135Q80 154 65 266Q134 232 144 312Q218 254 234 329Q267 307 300 373" fill="#090b17" stroke="#a6beff" stroke-width="1.4"/>
@@ -82,21 +84,10 @@ function illustration(i){
 
 }
 
-// Cosmetic only. Database policies independently control member access.
-export function themeFor(name,email='',assignment='',owner=false){
- if(owner)return 2
- const assigned=profiles.findIndex((p,i)=>i!==2&&p[0]===assignment)
- if(email&&assigned>=0)return assigned
- const first=name.trim().toLowerCase().split(/\s+/)[0]
- if(!email && ['mindflayer','mindflayer.','dhaneshvar'].includes(first))return 2
- if(['nitesh','nitish','nithish','nithesh'].includes(first))return 0
- return profiles.findIndex((p,i)=>i!==2 && p[3].toLowerCase()===first)
-}
-
-export function signature(i){
- if(!profiles[i])return null
+export function signature(i,presentation){
+ if(!themes[i])return null
  const art=[svg(bat,'0 0 100 60'),svg(sitting),svg(creature,'0 50 600 375'),svg(hat,'0 0 110 60'),svg(blade,'0 0 240 76')]
- return {id:profiles[i][0],alias:profiles[i][2],art:art[i],
+ return {id:themes[i],alias:themeFor(presentation)===i?presentation.alias:'',art:art[i],
    hint:['Gotham has a new lead.','A quiet moment before the chase.','A signal from the Upside Down.','A new island on the horizon.','A moment of stillness before the strike.'][i]}
 }
 export function profileReveal(){
@@ -114,10 +105,10 @@ export function profileReveal(){
  document.body.append(host)
  $('button.repeat').onclick=()=>play(mode,true)
  card.onclose=()=>{if(!card.open)cancelAnimationFrame(frame)}
-let mode=0,frame,actors=[],seed=1
+let mode=0,frame,actors=[],seed=1,presentation=null
 function rand(){seed=seed*16807%2147483647;return seed/2147483647}
 function prepare(i){
- const [theme,old,name,display,copy]=profiles[i]
+ const theme=themes[i], {alias:name,copy}=presentation
  $('.stage').className='stage '+theme
  $('#alias').setAttribute('aria-label',name)
  $('#alias').innerHTML=lettering(i,name)
@@ -152,7 +143,7 @@ function prepare(i){
 const clamp=x=>Math.max(0,Math.min(1,x)),ease=x=>1-(1-clamp(x))**3
 function draw(sec){
  const w=$('#intro').clientWidth,h=$('#intro').clientHeight
- const t=sec-.1,i=mode,old=profiles[i][1],opacity=ease((t-.65)/1.9)
+ const t=sec-.1,i=mode,old=presentation.old_name,opacity=ease((t-.65)/1.9)
  $('#intro').style.opacity=1
  $('.stage').classList.toggle('reveal',t>1.12)
  const progress=ease((t-.82)/2.05)
@@ -227,7 +218,10 @@ function play(i,explicit=false){
 
  return {
   close(){card.close()},
-  show(i,label,next,explicit=false,pro=false){
+  reset(){cancelAnimationFrame(frame);card.close();presentation=null;$('#alias').replaceChildren();$('#alias').removeAttribute('aria-label');$('#wrong').textContent='';$('#after p').textContent='';$('#continue').onclick=null},
+  show(i,label,next,explicit=false,pro=false,personal=null){
+   if(i<0||themeFor(personal)!==i)return
+   presentation=personal
    $('#profilePage h2').textContent=pro?'✦  Pro access granted':'Your profile'
    card.classList.toggle('club',pro)
    $('#continue').textContent=label+' →'

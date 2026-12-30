@@ -1,4 +1,4 @@
-import {profileReveal,themeFor} from './reveal.mjs?v=club1'
+import {profileReveal,themeFor} from './reveal.mjs?v=privacy1'
 import { accountConfig } from './config.mjs?v=flow1'
 import {displayName,welcomeDialog} from './welcome.mjs?v=welcome1'
 
@@ -31,19 +31,17 @@ export async function initAccounts({onChange = () => {}} = {}) {
   let authError = '', pendingWelcome=null
   const welcome=welcomeDialog()
   const reveal=profileReveal()
-  let guestTheme=-1
   async function present(person,visits,profile=false){
     const theme=person.theme
     if(person!==user||recovery)return
     if(theme<0){
       if(profile)open()
       else welcome.show(person.name,visits)
-    }else if(profile)reveal.show(theme,'Your account',open,false,person.pro)
-    else reveal.show(theme,'Continue',null,false,person.pro)
+    }else if(profile)reveal.show(theme,'Your account',open,false,person.pro,person.presentation)
+    else reveal.show(theme,'Continue',null,false,person.pro,person.presentation)
   }
   function profile(){
     if(user&&!recovery)return present(user,0,true)
-    if(!user&&guestTheme>=0)return reveal.show(guestTheme,'Guest settings',open)
     open()
   }
   const params=new URL(location.href).searchParams
@@ -137,10 +135,9 @@ export async function initAccounts({onChange = () => {}} = {}) {
     const id = next?.id ?? null
     if (id === (user?.id ?? null)) return false
     welcome.close()
-    reveal.close()
-    guestTheme=-1
+    reveal.reset()
     pendingWelcome=next||null
-    user = next ? {id, email:next.email ?? '',name:displayName(next),pro:['bat','cat','sketch','ronin'].includes(next.app_metadata?.cp_theme),theme:themeFor(displayName(next),next.email||'member',next.app_metadata?.cp_theme)} : null
+    user = next ? {id,email:next.email??'',name:displayName(next),pro:false,theme:-1,presentation:null} : null
     revision = null
     identity++
     isAdmin = false
@@ -150,35 +147,25 @@ export async function initAccounts({onChange = () => {}} = {}) {
   async function checkAdmin() {
     const person=user
     if (!person) return
-    // The email match controls presentation only. Database policies authorize reads.
-    const keyBytes=new TextEncoder().encode(person.email.trim().toLowerCase())
-    const digest=await crypto.subtle.digest('SHA-256',keyBytes)
-    const owner=Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,'0')).join('')===
-      '15bfd361d464c2ed1f5e320e7af1af6d38fe6ad65fb5463e6e3849811bb6f00b'
-    if(person!==user)return
-    if(!owner){
-      // An optional private assignment can override the Google display name.
-      try{
-        const theme=await request('rpc/careerpilot_my_theme',person.id,{method:'POST',body:'{}',signal:AbortSignal.timeout(4000)})
-        if(person===user&&['bat','cat','sketch','ronin'].includes(theme)){
-          person.theme=themeFor(person.name,person.email,theme)
-          person.pro=true
-        }
-      }catch{/* Preserve name-based themes if the optional lookup is offline. */}
-      return
-    }
-    person.theme=2
+    // A private, parameterless RPC derives the assignment from the verified session.
+    // No guest names, email hashes or browser-editable profile metadata select a theme.
+    try {
+      const personal=await request('rpc/careerpilot_my_presentation',person.id,{method:'POST',body:'{}',signal:AbortSignal.timeout(6000),cache:'no-store'})
+      if(person!==user)return
+      const theme=themeFor(personal)
+      if(theme>=0){person.presentation=personal;person.theme=theme;person.pro=true}
+    } catch {/* Fail closed: generic presentation if the private lookup is unavailable. */}
     for(let attempt=0;attempt<2;attempt++){
       try {
         const rows=await request('careerpilot_admins?select=user_id&user_id=eq.'+encodeURIComponent(person.id),person.id)
-        if(person===user){isAdmin=rows?.some(row=>row.user_id===person.id)===true;person.pro=isAdmin}
+        if(person===user){isAdmin=rows?.some(row=>row.user_id===person.id)===true;person.pro=person.pro||isAdmin}
         return
       } catch {
         if(person!==user)return
         if(!attempt)await new Promise(resolve=>setTimeout(resolve,500))
       }
     }
-    if(person===user)person.roleError=true
+    if(person===user&&person.theme===2)person.roleError=true
   }
 
   async function synchronizeUser(next) {
@@ -262,13 +249,11 @@ export async function initAccounts({onChange = () => {}} = {}) {
       form.onsubmit=async e=>{
         e.preventDefault()
         const value=name.value.trim()
-        guestTheme=await themeFor(value)
         dialog.close()
         if(!value)return
         const count=last.name===value&&Number.isSafeInteger(last.count)?last.count:0
         try{sessionStorage.setItem('cp.guest.hello',JSON.stringify({name:value,count:count+1}))}catch{}
-        if(guestTheme>=0)reveal.show(guestTheme,'Find jobs')
-        else welcome.show(value,count,true)
+        welcome.show(value,count,true)
       }
       body.append(form,element('p','Guest work stays in this tab. Close it to end the guest session.','cp-footnote'))
   }
@@ -364,7 +349,7 @@ export async function initAccounts({onChange = () => {}} = {}) {
     location.hash='dashboard'
   }
   function replayOwner(){
-    if(user?.theme===2)reveal.show(2,'Continue',null,true,user.pro)
+    if(user?.theme===2)reveal.show(2,'Continue',null,true,user.pro,user.presentation)
   }
   async function members(offset=0){
     if(!user||!isAdmin)throw Error('Owner access required.')

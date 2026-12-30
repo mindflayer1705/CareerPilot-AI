@@ -44,3 +44,14 @@ Download [setup-auth.ps1](../tools/setup-auth.ps1) and review it. Run it locally
 2. For public registration, supply a verified sender, SMTP host, port, username and password from your mail provider. A personal email password is inappropriate here.
 3. For Google, create a web client in [Google Cloud](https://console.cloud.google.com/auth/clients). Add `https://ceqlxqsuoqcrdlbymdqm.supabase.co/auth/v1/callback` as the authorized redirect URI. Configure the audience for your intended users. Enter the client ID and secret only in the local prompts.
 4. Either provider can be skipped with N. Revoke the token afterwards. The script checks saved settings. Test actual delivery by signing up with a non-team inbox, opening the link in the same browser, signing out and requesting a password reset. Test Google separately.
+
+### Private presentation settings
+
+Run 002_private_themes.sql and 003_private_presentation.sql in order on a new project.
+Create the presentation rows directly in the private theme_presentation table through
+the SQL Editor, not in public source control. Existing verified-email assignments
+select the presentation; verified administrators select the owner presentation.
+The parameterless careerpilot_my_presentation RPC returns only the signed-in user's
+presentation. It does not accept a target account or display name. Guest and
+unassigned accounts receive generic greetings. Never commit private aliases or
+email assignments into a public repository.

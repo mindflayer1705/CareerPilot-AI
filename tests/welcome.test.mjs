@@ -13,31 +13,16 @@ test('First welcome and returning greetings rotate separately',()=>{
  assert.deepEqual(greeting(5),greeting(1))
 })
 
-import {themeFor} from '../docs/reveal.mjs'
-test('Special greetings match first names and keep the owner preview guest-only by name',async()=>{
- assert.equal(await themeFor('NITHEESH Kumar'),0)
- assert.equal(await themeFor('Karishma'),1)
- assert.equal(await themeFor('MindFlayer.'),2)
- assert.equal(await themeFor('MindFlayer.','other@example.com'),-1)
- assert.equal(await themeFor('Karishmaa'),-1)
+import {themeFor,signature} from '../docs/reveal.mjs'
+test('Names, email addresses, and unvalidated metadata cannot assign a theme',()=>{
+ for(const input of [null,undefined,'Example','Owner','cat',{}, {theme:'cat'}, {theme:'unknown',alias:'B',old_name:'A',copy:'Hi'}])assert.equal(themeFor(input),-1)
 })
-test('Sketch and sword names work for members and guests',async()=>{
- for(const email of ['','member@example.com']){
-  assert.equal(await themeFor(' Derin M',email),3)
-  assert.equal(await themeFor('TARUN',email),4)
-  assert.equal(await themeFor('Taruna',email),-1)
+test('Private presentation selects each animation and preserves its custom alias',()=>{
+ for(const [i,theme] of ['bat','cat','red','sketch','ronin'].entries()){
+  const personal={theme,alias:'Example.',old_name:'Original',copy:'Welcome back'}
+  assert.equal(themeFor(personal),i)
+  assert.equal(signature(i,personal).alias,'Example.')
+  assert.equal(signature(i).alias,'')
+  assert.equal(signature((i+1)%5,personal).alias,'')
  }
-})
-test('Nitesh and previous spellings keep the bat welcome',async()=>{
- for(const name of ['Nitesh','Nitish Kumar','Nitheesh'])assert.equal(await themeFor(name),0)
-})
-test('Only the verified role selects the member owner theme',()=>{
- assert.equal(themeFor('Dhaneshvar','user@example.org','red'),-1)
- assert.equal(themeFor('Other','user@example.org','',true),2)
- assert.equal(themeFor('Other','user@example.org','sketch'),3)
- assert.equal(themeFor('Other','user@example.org','ronin'),4)
-})
-test('A private cat assignment overrides an unrelated Google display name',()=>{
- assert.equal(themeFor('Other Name','member@example.org','cat'),1)
- assert.equal(themeFor('Tarun','member@example.org','cat'),1)
 })

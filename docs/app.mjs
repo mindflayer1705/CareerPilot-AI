@@ -1,11 +1,11 @@
 import {extend,passes,skillsReport,countries,marketLabel,similarJobs} from './pro.mjs?v=world2'
 import {dress,followPage,milestone} from './details.mjs?v=afterhours1'
 import {createSecrets} from "./secrets.mjs?v=stars1"
-import {signature} from './reveal.mjs?v=club1'
+import {signature} from './reveal.mjs?v=privacy1'
 import {experience} from './experience.mjs'
 import {explore} from './fields.mjs'
 let browseSeed=Math.floor(Math.random()*2**32)
-import {initAccounts} from './accounts.mjs?v=club1'
+import {initAccounts} from './accounts.mjs?v=privacy1'
 import {openApplication} from './apply.mjs?v=smart1'
 import {createBrain} from './brain.mjs?v=orbit4'
 import {icons} from './icons.mjs'
@@ -164,11 +164,12 @@ function updateBadge(){
  $('badge').textContent=Object.keys(tracker).length;$('badge').hidden=!Object.keys(tracker).length
  document.querySelector('.spec').textContent='PDF, DOCX or TXT · 10 MB · '+(accounts?.user?'Text saved to your account':'Saved in this tab')
  $('admin').hidden=!accounts?.isAdmin
- const person=accounts?.user, theme=signature(person?.theme)
+ const person=accounts?.user, theme=signature(person?.theme,person?.presentation)
  syncSecrets(person,theme)
  dress(theme)
  const alias=theme?.alias||person?.name?.split(' ')[0]||'Sign in'
  $('who').textContent=alias
+ $('ownerAlias').textContent=accounts?.isAdmin?alias:'Owner'
  $('member').hidden=!person
  $('dashboard').hidden=!accounts?.isAdmin&&!person?.roleError
  $('dashboard').textContent=person?.roleError?'Retry dashboard access':'Member dashboard'
@@ -301,7 +302,7 @@ async function record(job,patch,reuse){
 }
 // Attach each burst to the current control so it follows scrolling and layout changes.
 function burst(button){
- const theme=signature(accounts?.user?.theme)
+ const theme=signature(accounts?.user?.theme,accounts?.user?.presentation)
  if(!theme||motion.matches||!button||button.hidden)return
  button.querySelectorAll('.member-spark').forEach(el=>el.remove())
  const up=button.getBoundingClientRect().top>80?-1:1
