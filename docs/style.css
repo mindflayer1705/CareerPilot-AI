@@ -17,6 +17,9 @@ i[data-icon]{display:inline-flex}
 #top{position:relative;z-index:5;border-bottom:1px solid #ffffff1a;background:#0c0c0e}
 .home #top{position:absolute;inset:0 0 auto;background:transparent}
 #top>.row{height:80px;flex-wrap:nowrap}
+#opening{display:flex;align-items:center;justify-content:center;gap:12px;min-height:calc(100vh - 70px);min-height:calc(100svh - 70px);color:var(--soft);font-size:.92rem}
+#opening::before{content:'';width:16px;height:16px;border:2px solid var(--line);border-top-color:var(--paper);border-radius:50%;animation:spin 1s linear infinite}
+#opening:not([hidden]) ~ *{display:none}
 .brand{gap:9px;font-size:1.33rem;letter-spacing:-.055em;font-weight:770}.brand img{width:35px}
 #nav{gap:clamp(15px,2.7vw,41px);flex-wrap:nowrap}
 #nav a{font-size:.915rem;color:#dbdbdf;gap:7px;font-weight:580;position:relative;padding:12px 0}
@@ -90,6 +93,17 @@ footer.wrap{border-top:1px solid var(--line);padding:22px 0 36px;color:#aaaab0;f
 @media(max-width:650px){#results,#tracked{grid-template-columns:1fr}.wrap{width:90%}.hero-inner{min-height:545px;padding:112px 0 95px}.scene{background-position:70% 64%}.hero:after{background:linear-gradient(90deg,#0505089c,transparent),linear-gradient(#07070987,transparent 23%,#09090977 70%,#08080bbd)}h1{font-size:clamp(4.1rem,14vw,5.25rem)}.intro p{max-width:330px;font-size:1rem;text-shadow:0 1px 7px #0008}.intro .actions{gap:10px}.hero .primary,.hero .glass{font-size:.89rem;padding:13px 16px;gap:7px}
 .scenes{bottom:23px;gap:12px}.round{width:35px;height:35px;min-height:35px!important}.spec{font-size:.8rem}.account .ico{display:none}.account span{max-width:72px}.account{padding:8px 12px;font-size:.85rem;min-height:38px}.brand{font-size:1.16rem;gap:5px}.brand img{width:29px}#top .tools{flex-wrap:nowrap}#top .tools button{font-size:.81rem}#admin{padding:7px}#menu{width:37px;min-height:37px;height:37px}#opps{padding:27px 0}.sectionTitle{gap:6px}.titleline{gap:8px}.sectionTitle h2{font-size:1.54rem}#refresh span{font-size:.8rem}.searchbar{margin:14px 0}.pane,.card,.cpbox{padding:18px}.tabs{margin-inline:-5%;padding-inline:5%;scrollbar-width:none}#stats{grid-template-columns:1fr 1fr}.interior{padding:27px 0}.cpbox h2{font-size:1.28rem}.card h3{font-size:1.2rem}}
 @media(max-width:390px){.hero .primary,.hero .glass{padding:12px 10px;font-size:.84rem}.intro .actions{gap:7px}.brand{font-size:1rem}.account .ico{display:block}.account span{display:none}.hero-inner{padding-top:104px}.account{padding:9px}.searchbar label{padding:0 5px;gap:6px}}
+@media(min-width:846px) and (max-width:1100px){
+ .searchbar label:first-child{flex:1}
+ .searchbar label:nth-child(2){flex:1.1}
+}
+@media(max-width:550px){
+ .searchbar{grid-template-columns:1fr;gap:0}
+ .searchbar label,.searchbar label:first-child,.searchbar .soft{grid-column:1}
+ .searchbar label:nth-child(2){border-right:0;border-bottom:1px solid var(--line)}
+ .searchbar .soft{margin-top:6px}
+}
+@media(scripting:none){#opening{display:none}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 
 /* Search feedback stays visible when the filter tray is closed. */

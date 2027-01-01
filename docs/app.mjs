@@ -44,8 +44,11 @@ function confirmAction(title,info,run){modal(title,node('p',info),btn('Confirm',
 const page=()=>location.hash==='#dashboard'&&accounts?.isAdmin?'dashboardPage':['tracker','resume','agent'].includes(location.hash.slice(1))?location.hash.slice(1):'jobs'
 function route(){
  const where=page()
- document.body.classList.toggle('home',where==='jobs'&&!profile&&!accounts?.user)
- $('hero').hidden=!accounts||!!profile||!!accounts?.user;$('profile').hidden=!profile
+ const finderReady=$('opening').hidden
+ const showHero=where==='jobs'&&finderReady&&!!accounts&&!accounts.user&&!profile
+ $('hero').hidden=!showHero
+ document.body.classList.toggle('home',showHero)
+ $('profile').hidden=!profile
  for(const el of document.querySelectorAll('main>.page'))el.hidden=el.id!==(where==='jobs'?'finder':where)
  for(const a of $('nav').children){if(a.hash==='#'+(where==='dashboardPage'?'dashboard':where))a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')}
  followPage()
@@ -54,7 +57,7 @@ function route(){
  else clearMembers()
  if(where==='tracker')drawTracker()
  if(where==='resume')studio()
- if(where==='jobs')render()
+ if(where==='jobs'&&finderReady)render()
 }
 window.addEventListener('hashchange',()=>{route();window.scrollTo(0,0);if(!motion.matches)document.querySelector('main>.page:not([hidden])').animate([{opacity:.25,transform:'translateY(9px)'},{opacity:1,transform:'none'}],{duration:360,easing:'ease-out'})})
 $('menu').onclick=()=>$('menu').setAttribute('aria-expanded',String($('nav').classList.toggle('open')))
@@ -273,7 +276,17 @@ $('myResume').onclick=()=>{if(profile)location.hash='resume';else $('choose').cl
 $('myPaste').onclick=()=>$('paste').click()
 $('sigil').onclick=()=>accounts?.profile()
 document.addEventListener('careerpilot:account-permissions',()=>{updateBadge();route()})
-const session=initAccounts({onChange:restore}).then(a=>{accounts=a;accounts.greet();return restore()}).catch(()=>message('Could not start account storage. Please reload.'))
+// A slow account check must not block public job search.
+function showFinder(){
+ if($('opening').hidden)return
+ $('opening').hidden=true
+ if(page()==='jobs')route()
+}
+const openingTimer=setTimeout(showFinder,3000)
+const session=initAccounts({onChange:restore})
+ .then(a=>{accounts=a;accounts.greet();return restore()})
+ .catch(()=>message('Could not start account storage. Please reload.'))
+ .finally(()=>{clearTimeout(openingTimer);showFinder()})
 function showProfile(){
  if(profile && profile.years==='' && !profile.experienceSource)Object.assign(profile,experience(profile.text||''))
  updateBadge();$('years').value=profile?.years??''
@@ -648,7 +661,7 @@ const ready=Promise.all(['rules','feeds','catalog','spotlight'].map(n=>json('./'
  const age=(Date.now()-Date.parse(catalog.asof))/86400000
  jobs=age<21?[...extra.filter(j=>j.date&&Date.now()-Date.parse(j.date)<21*86400000),...catalog.jobs].flatMap(j=>listing(j)):[]
  $('sync').textContent=jobs.length?'Employer listings checked '+asof+'. Refresh to check live boards.':'Fetching current listings…'
- render()
+ if($('opening').hidden)render()
  if(age>=1)refresh(age>=21)
 }).catch(()=>{$('sync').textContent='Could not load the catalogue. Check your connection and reload.'})
 Promise.all([ready,session]).then(()=>{

@@ -11,16 +11,17 @@
 <link rel="icon" href="media/mark.svg">
 <link rel="preload" href="media/7.webp" as="image">
 <link rel="preload" href="media/manrope.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=smart1">
+<link rel="modulepreload" href="vendor/supabase-auth.mjs">
+<link rel="stylesheet" href="style.css?v=header1">
 <link rel="stylesheet" href="accounts.css?v=flow1">
 <link rel="stylesheet" href="members.css?v=stars1">
 <link rel="stylesheet" href="apply.css">
 <link rel="stylesheet" href="brain.css?v=orbit4">
 <link rel="stylesheet" href="details.css?v=afterhours2">
 <link rel="stylesheet" href="pro.css?v=club1">
-<script src="app.mjs?v=privacy1" type="module"></script>
+<script src="app.mjs?v=header1" type="module"></script>
 </head>
-<body class="home">
+<body>
 <header id="top"><div class="wrap row">
 <a href="#jobs" class="brand"><img src="media/mark.svg" alt="">CareerPilot</a>
 <nav id="nav" aria-label="Workspace">
@@ -28,6 +29,7 @@
 <div class="tools"><button class="account" id="account"><i data-icon="user-round"></i><span id="who">Account</span></button><button id="menu" class="iconbtn" aria-label="Toggle navigation" aria-expanded="false"><i data-icon="menu"></i></button></div></div></header>
 <main>
 <section id="finder" class="page">
+<p id="opening" role="status">Loading workspace…</p>
 <section class="hero" id="hero" hidden>
 <div class="scene"></div><div class="scene second"></div>
 <div class="wrap hero-inner">
@@ -65,7 +67,7 @@
 <div class="row sectionTitle"><div class="titleline"><h2 id="heading">Explore jobs</h2><span id="count" aria-live="polite"></span></div>
 <div class="tools"><button id="shuffle" class="soft" hidden>Shuffle jobs</button><button id="browse" class="soft" hidden>Browse all</button><button class="textbtn" id="refresh"><i data-icon="refresh-cw"></i><span>Refresh jobs</span></button></div></div>
 <div class="searchbar">
-<label><i data-icon="search"></i><input type="search" id="search" aria-label="Role, skill or company" maxlength="220" placeholder="Try artist, finance or chef in Mumbai"></label>
+<label><i data-icon="search"></i><input type="search" id="search" aria-label="Role, skill or company" maxlength="220" placeholder="Role, skill or company"></label>
 <label><i data-icon="map-pin"></i><input type="search" id="city" aria-label="Location" maxlength="120" placeholder="City, country or remote"></label>
 <label><i data-icon="briefcase-business"></i><input id="years" aria-label="Experience in years" type="number" min="0" max="60" step="0.5" placeholder="Years of experience"></label>
 <button class="soft" id="filters" aria-expanded="false"><i data-icon="sliders-horizontal"></i>Filters</button>
